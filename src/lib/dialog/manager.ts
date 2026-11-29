@@ -2,7 +2,7 @@
 // browser can run the same code when the server is not reachable.
 
 import { defaultCallContext, emptySignals, evaluate } from "../risk/engine";
-import { PLAYBOOKS } from "../risk/playbooks";
+import { factLang, PLAYBOOKS } from "../risk/playbooks";
 import { QUESTION_FIELDS, answerKind, type Extraction } from "../extract/keywords";
 import type {
   CallContext, Lang, QuestionId, RukoEvent, SessionMode, SessionState, Signals, TurnOutput,
@@ -94,8 +94,7 @@ function out(state: SessionState, reply: string, events: RukoEvent[] = [], extra
 export function verdict(s0: SessionState): TurnOutput {
   const result = evaluate(s0.signals, s0.callContext);
   const s: SessionState = { ...s0, result, lastQuestion: null };
-  const lang = baseLang(s.lang);
-  const fact = PLAYBOOKS[result.playbook].fact[lang];
+  const fact = PLAYBOOKS[result.playbook].fact[factLang(s.lang)];
   const family = familyLabel(s);
   const events: RukoEvent[] = [
     { type: "verdict", risk: result.risk, playbook: result.playbook, firedSignals: result.firedSignals, factText: fact },

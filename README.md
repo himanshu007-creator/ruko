@@ -12,10 +12,11 @@
 
 <p align="center">
   <a href="https://ruko-eight.vercel.app"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-ruko--eight.vercel.app-E5383F?style=for-the-badge&logo=vercel&logoColor=white"></a>
+  <a href="https://github.com/himanshu007-creator/ruko"><img alt="Source" src="https://img.shields.io/badge/source-github.com%2Fhimanshu007--creator%2Fruko-17142A?style=for-the-badge&logo=github&logoColor=white"></a>
 </p>
 
 <p align="center">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-134%20passing-1a7f37?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-139%20passing-1a7f37?style=flat-square">
   <img alt="Scams caught" src="https://img.shields.io/badge/scams%20caught-100%25-1a7f37?style=flat-square">
   <img alt="False alarms" src="https://img.shields.io/badge/false%20alarms-0%25-1a7f37?style=flat-square">
   <img alt="Languages" src="https://img.shields.io/badge/languages-11-6E56CF?style=flat-square">
@@ -105,9 +106,15 @@ search, caller hangs up), and turning off the network — the same rules run in 
 
 ## It follows the elder, not the profile
 
-An elder whose son set the phone up in Hindi may answer in Punjabi. Ruko switches **everything**
-to the language they actually spoke: the reply, the voice, the next round of speech recognition,
-and the screen. The switch happens before the turn is processed, so nothing is ever half-switched.
+An elder whose son set the phone up in Hindi may answer in Punjabi. Ruko switches to the language
+they actually spoke: the reply, the voice, and the next round of speech recognition, in all 11
+languages. The switch happens before the turn is processed, so nothing is ever half-switched.
+
+The **screen** follows in Hindi, English and Punjabi, which are hand-written
+(`src/lib/i18n.ts`, `src/lib/risk/playbooks.ts`). For the other eight languages Ruko still answers
+and speaks in that language, but the buttons and labels stay English until someone writes them.
+That is a real gap, not a rounding error, and `tests/i18n.test.ts` asserts it so it cannot
+silently change.
 
 ```
 profile says hi-IN
@@ -246,7 +253,7 @@ by server code (`src/server/config.ts`, which imports `server-only`), never carr
 ## Tests
 
 ```bash
-pnpm test        # 134 unit, dialogue, language and evaluation tests
+pnpm test        # 139 unit, dialogue, language, i18n and evaluation tests
 pnpm eval        # prints the evaluation table
 pnpm typecheck && pnpm lint
 ```

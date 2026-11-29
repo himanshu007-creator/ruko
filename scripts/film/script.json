@@ -1,0 +1,70 @@
+{
+ "notes": "Narration for docs/ruko-demo.mp4. Cartesia sonic-3.6. Plain sentences, 8-16 words, full punctuation. <break> only for deliberate beats, never two in a row.",
+ "scenes": [
+  {
+   "id": "01-hook",
+   "emotion": "sad",
+   "text": "She is sixty-eight. She is alone. <break time=\"0.5s\"/> And the voice on the phone says she is under arrest."
+  },
+  {
+   "id": "02-not-real",
+   "emotion": "neutral",
+   "text": "It is not true. India has no such thing as a digital arrest. No law contains it. The country's own cyber crime centre says so plainly."
+  },
+  {
+   "id": "03-numbers",
+   "emotion": "neutral",
+   "text": "Between 2022 and May 2026, Indian families filed two lakh ninety-seven thousand complaints. <break time=\"0.4s\"/> They lost four thousand and fifty-seven crore rupees."
+  },
+  {
+   "id": "04-method",
+   "emotion": "neutral",
+   "text": "The method is never technical. It is isolation. Stay on the call. Tell nobody. Pay now."
+  },
+  {
+   "id": "05-alone",
+   "emotion": "sad",
+   "text": "A second opinion exists. <break time=\"0.5s\"/> But it sits on the far side of a call she has been ordered never to end."
+  },
+  {
+   "id": "06-ruko",
+   "emotion": "determined",
+   "text": "So we put the second opinion inside the call. <break time=\"0.6s\"/> One red button, on every call. She touches it. The caller goes on hold. And for the first time, she can speak."
+  },
+  {
+   "id": "07-speaks",
+   "emotion": "calm",
+   "text": "No menu. No form. She says what happened in her own words, mixing Hindi and English the way she actually talks."
+  },
+  {
+   "id": "08-verdict",
+   "emotion": "determined",
+   "text": "Ruko answers. Not a score. Not a maybe. One word, and one reason."
+  },
+  {
+   "id": "09-one-button",
+   "emotion": "calm",
+   "text": "Fear narrows attention. So there is exactly one thing to do next. One button. Hang up now. Everything else waits behind a second screen."
+  },
+  {
+   "id": "10-family",
+   "emotion": "content",
+   "text": "At the same moment, four hundred kilometres away, her son's phone lights up. The number. The pattern. Whether any money moved. <break time=\"0.4s\"/> He does not have to guess any more."
+  },
+  {
+   "id": "11-language",
+   "emotion": "calm",
+   "text": "Her son set this phone up in Hindi. But Kamla answers in Punjabi. <break time=\"0.4s\"/> So Ruko switches. The voice, and the screen."
+  },
+  {
+   "id": "12-rules",
+   "emotion": "determined",
+   "text": "And it never guesses. The model only listens for facts. Six fixed rules give the verdict, the same way every time. <break time=\"0.4s\"/> It runs with no keys, and it never calls a call safe."
+  },
+  {
+   "id": "13-close",
+   "emotion": "calm",
+   "text": "Ruko. A stop button inside every phone call. <break time=\"0.6s\"/> If this is happening to someone you love, call one nine three zero."
+  }
+ ]
+}

@@ -1,0 +1,308 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Ruko — pitch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Ruko pitch. Tokens from src/app/globals.css. Seven pages, one idea each.
+     Never green: green means "safe", and Ruko never says "safe". */
+  :root{
+    --bg:#fbf6ef; --ink:#17142a; --muted:#57516a; --primary:#e5383f; --coral:#f2545b;
+    --amber:#ffc24b; --border:#ded5c7; --high:#b42318; --low:#175cd3;
+  }
+  @page{ size:20in 11.25in; margin:0 }
+  *{ box-sizing:border-box; margin:0; padding:0 }
+  html{ -webkit-print-color-adjust:exact; print-color-adjust:exact }
+  body{ font-family:"Plus Jakarta Sans","Noto Sans Devanagari",system-ui,sans-serif;
+        color:var(--ink); background:var(--bg) }
+  .deva{ font-family:"Noto Sans Devanagari",sans-serif }
+
+  .page{ width:20in; height:11.25in; padding:.8in 1in .7in; page-break-after:always;
+         position:relative; display:flex; flex-direction:column; background:var(--bg) }
+  .page:last-child{ page-break-after:auto }
+  .dark{ background:var(--ink); color:#f7f5ff }
+  .dark .sub,.dark dd,.dark .lab{ color:rgba(255,255,255,.74) }
+  .dark .rule{ background:rgba(255,255,255,.2) }
+  .dark .cite{ color:rgba(255,255,255,.45) }
+
+  .kick{ font-size:21px; font-weight:700; letter-spacing:.2em; text-transform:uppercase; color:var(--primary) }
+  .dark .kick{ color:#ff8a80 }
+  h2{ font-size:88px; font-weight:800; letter-spacing:-.035em; line-height:1.02; margin-top:18px }
+  .rule{ height:2px; background:var(--border); margin:34px 0 }
+  .body{ flex:1; display:flex; flex-direction:column; justify-content:center }
+  .sub{ font-size:31px; line-height:1.45; color:var(--muted) }
+  .cite{ font-size:19px; color:var(--muted); line-height:1.45; margin-top:28px }
+  .pnum{ position:absolute; right:1in; bottom:.52in; font-size:18px; color:var(--muted) }
+  .dark .pnum{ color:rgba(255,255,255,.5) }
+
+  .g2{ display:grid; grid-template-columns:1fr 1fr; gap:80px }
+  .g3{ display:grid; grid-template-columns:repeat(3,1fr); gap:70px }
+  .g4{ display:grid; grid-template-columns:repeat(4,1fr); gap:34px }
+
+  .big{ font-size:124px; font-weight:800; letter-spacing:-.04em; line-height:1; color:var(--high);
+    white-space:nowrap }
+  .stats{ display:grid; grid-template-columns:1fr 1.25fr .95fr; gap:58px; align-items:start }
+  .stats .big{ font-size:96px }
+  .dark .big{ color:#ff8a80 }
+  .lab{ font-size:25px; color:var(--muted); margin-top:18px; line-height:1.35 }
+
+  dl.rows > div{ padding:30px 0; border-top:2px solid var(--border);
+    display:grid; grid-template-columns:.8fr 1.2fr; gap:46px; align-items:start }
+  dt{ font-size:30px; font-weight:700; line-height:1.2 }
+  dd{ font-size:25px; color:var(--muted); line-height:1.45 }
+  code{ font-family:ui-monospace,Menlo,monospace; font-size:.9em }
+
+  .quote{ font-size:46px; font-weight:700; line-height:1.3; letter-spacing:-.02em;
+    border-left:5px solid var(--coral); padding-left:36px }
+
+  .box{ border:2px solid var(--border); border-radius:18px; padding:34px 38px }
+  .box.warn{ border-color:#fda29b; background:#fef3f2 }
+  .box h3{ font-size:28px; font-weight:800; color:var(--high); margin-bottom:14px }
+  .box p{ font-size:24px; color:var(--muted); line-height:1.45 }
+
+  .step .n{ font-size:19px; font-weight:800; color:var(--primary); letter-spacing:.14em }
+  .step .t{ font-size:34px; font-weight:700; margin:12px 0 10px }
+  .step .d{ font-size:22px; color:var(--muted); line-height:1.4 }
+
+  .shots{ display:grid; grid-template-columns:repeat(4,1fr); gap:28px; margin-top:44px }
+  .shots img{ display:block; width:100%; height:3.5in; object-fit:cover; object-position:top center;
+    border:2px solid var(--border); border-radius:14px; background:#120f20 }
+  .shots img.fit{ object-fit:contain }
+  .shots figcaption{ font-size:19px; color:var(--muted); margin-top:12px; text-align:center }
+
+  .phase{ display:grid; grid-template-columns:230px 1fr; gap:46px; padding:28px 0;
+    border-top:2px solid var(--border) }
+  .phase .pl{ font-size:24px; font-weight:800; color:var(--primary) }
+  .phase .pw{ font-size:19px; color:var(--muted); margin-top:6px }
+  .phase .pt{ font-size:31px; font-weight:700; margin-bottom:12px }
+  .phase li{ font-size:23px; color:var(--muted); line-height:1.5; margin-left:26px }
+  .tag{ display:inline-block; font-size:16px; font-weight:800; letter-spacing:.08em;
+    text-transform:uppercase; color:var(--high); background:#fef3f2; border:2px solid #fda29b;
+    border-radius:8px; padding:3px 11px; margin-left:12px; vertical-align:4px }
+</style>
+
+<!-- 1 ─── title -->
+<section class="page dark">
+  <div class="kick">Wispr · India runs on voice · Everyday access</div>
+  <div class="body">
+    <div style="font-size:190px;font-weight:800;letter-spacing:-.045em;line-height:1">Ruko</div>
+    <div style="font-size:60px;font-weight:600;letter-spacing:-.025em;margin-top:24px">
+      A stop button inside every phone call.</div>
+    <div class="sub" style="font-size:33px;margin-top:30px;max-width:40ch">
+      She touches it. The scammer goes on hold. She speaks, in her language.
+      Ruko tells her the truth, and tells her family.</div>
+  </div>
+  <div class="cite" style="font-size:22px">ruko-eight.vercel.app · github.com/himanshu007-creator/ruko</div>
+  <div class="pnum">01</div>
+</section>
+
+<!-- 2 ─── problem -->
+<section class="page">
+  <div class="kick">The problem</div>
+  <h2>A crime that only works<br>while the call is still on.</h2>
+  <div class="rule"></div>
+  <div class="body">
+    <div class="stats">
+      <div><div class="big">2,97,727</div><div class="lab">digital-arrest complaints in India,<br>2022 – May 2026</div></div>
+      <div><div class="big">₹4,057.7 cr</div><div class="lab">lost by those families</div></div>
+      <div><div class="big" style="color:var(--ink)">0</div><div class="lab">mentions of “digital arrest”<br>in Indian law</div></div>
+    </div>
+    <div style="height:70px"></div>
+    <div class="quote">The victim has nobody to ask <em>during</em> the call —<br>the only twenty minutes that matter.</div>
+  </div>
+  <div class="cite">NewsBytes · Punekar News · “Digital arrest” has no basis in Indian law: I4C advisory, cybercrime.gov.in</div>
+  <div class="pnum">02</div>
+</section>
+
+<!-- 3 ─── users -->
+<section class="page">
+  <div class="kick">Who it is for</div>
+  <h2>One install protects one parent,<br>and informs one child.</h2>
+  <div class="rule"></div>
+  <div class="body">
+    <div class="g2">
+      <div>
+        <div style="font-size:44px;font-weight:800">Kamla Devi, 68</div>
+        <div class="sub" style="margin-top:20px">Retired teacher, Lucknow. A low-cost Android phone her son set up.
+          Speaks Hindi and some English, often in one sentence. Hears poorly, reads slowly, usually alone.</div>
+        <div class="sub" style="margin-top:22px;color:var(--ink)"><b>Needs:</b> a second opinion <em>while the call is live</em>.</div>
+      </div>
+      <div>
+        <div style="font-size:44px;font-weight:800">Rahul, 38</div>
+        <div class="sub" style="margin-top:20px">Her son, in Bengaluru. He installed Ruko and ran the test call.
+          He is her tech support, and today he finds out after the money is gone.</div>
+        <div class="sub" style="margin-top:22px;color:var(--ink)"><b>Needs:</b> to know the moment she is in danger.</div>
+      </div>
+    </div>
+    <div style="height:76px"></div>
+    <div class="g3">
+      <div><div class="big" style="color:var(--ink);font-size:96px">149 M</div><div class="lab">Indians aged 60 or over</div></div>
+      <div><div class="big" style="color:var(--ink);font-size:96px">11</div><div class="lab">languages Ruko speaks and switches between</div></div>
+      <div><div class="big" style="color:var(--ink);font-size:96px">60+</div><div class="lab">the age the phone stops being a convenience</div></div>
+    </div>
+  </div>
+  <div class="cite">149 M: UNFPA and IIPS, India Ageing Report 2023 (2022 baseline).
+    We publish no reachable-device estimate — we have not measured it.</div>
+  <div class="pnum">03</div>
+</section>
+
+<!-- 4 ─── what it does -->
+<section class="page">
+  <div class="kick">What it does</div>
+  <h2>One touch, then just talk.</h2>
+  <div class="rule" style="margin:28px 0"></div>
+  <div class="body" style="justify-content:flex-start">
+    <div class="g4">
+      <div class="step"><div class="n">01 TOUCH</div><div class="t">One red button</div>
+        <div class="d">On every call. It grows and the phone buzzes once when the number is unknown.</div></div>
+      <div class="step"><div class="n">02 HOLD</div><div class="t">The caller waits</div>
+        <div class="d">He hears “please stay on the line”. It never says fraud. It never warns him.</div></div>
+      <div class="step"><div class="n">03 SPEAK</div><div class="t">She talks freely</div>
+        <div class="d">He cannot hear her. She says what happened, in any of 11 languages.</div></div>
+      <div class="step"><div class="n">04 KNOW · TELL</div><div class="t">A verdict, and her son</div>
+        <div class="d">One word and one reason in ~75 s. Rahul's phone lights up within five.</div></div>
+    </div>
+    <div class="shots">
+      <figure><img src="../screenshots/shot-ruko.png" alt="The RUKO button mid-call"><figcaption>One red button, mid-call</figcaption></figure>
+      <figure><img src="../screenshots/shot-verdict.png" alt="The SCAM verdict"><figcaption>The verdict, with one reason</figcaption></figure>
+      <figure><img class="fit" src="../screenshots/shot-family.png" alt="Scammer, elder and family"><figcaption>Scammer · elder · her son</figcaption></figure>
+      <figure><img src="../screenshots/shot-punjabi.png" alt="The same screen in Punjabi"><figcaption>She answered in Punjabi</figcaption></figure>
+    </div>
+  </div>
+  <div class="pnum">04</div>
+</section>
+
+<!-- 5 ─── how it decides -->
+<section class="page">
+  <div class="kick">How it decides</div>
+  <h2>Rules decide. Not a guess.</h2>
+  <div class="rule"></div>
+  <div class="body">
+    <div class="g2" style="gap:90px">
+      <div>
+        <div class="sub" style="font-size:34px;color:var(--ink);font-weight:600;line-height:1.35">
+          The model only listens for facts.<br>Six fixed rules give the verdict.</div>
+        <div class="sub" style="margin-top:26px">Authority plus money or secrecy · OTP, PIN or Aadhaar, except a courier's
+          delivery OTP · remote-access apps · gift cards or crypto · drugs-in-a-parcel · a relative in danger plus money.</div>
+        <div class="sub" style="margin-top:24px;color:var(--ink)">
+          <b>Then a score.</b> 6 or more is a scam. 3 to 5 can be. 2 or less is no known pattern.</div>
+        <div class="sub" style="margin-top:28px">A pure function. No model, no randomness, and the identical rules
+          run in the browser when the server cannot be reached.</div>
+      </div>
+      <div>
+        <dl class="rows">
+          <div><dt>Never green</dt><dd>Red, amber and blue — always with an icon <em>and</em> a word. Green would mean “safe”.</dd></div>
+          <div><dt>Never “safe”</dt><dd>The lowest verdict is “no known scam pattern”, and it still ends with “do not pay
+            before you talk to your family”. A miss must never become permission.</dd></div>
+          <div><dt>Never a recording</dt><dd>Ruko listens only while the caller is on hold. No audio, no transcript.
+            Facts only, in a sealed token, for 30 minutes.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="pnum">05</div>
+</section>
+
+<!-- 6 ─── dependencies -->
+<section class="page">
+  <div class="kick">What it depends on</div>
+  <h2>Every API is optional.<br>One platform rule is not.</h2>
+  <div class="rule"></div>
+  <div class="body">
+    <div class="g2" style="gap:80px">
+      <div>
+        <div class="sub" style="font-size:28px;font-weight:700;color:var(--ink)">Services — all replaceable</div>
+        <dl class="rows">
+          <div><dt>Hearing</dt><dd>Sarvam Saaras v3 or Groq Whisper. <b>No key:</b> browser speech, typing, buttons.</dd></div>
+          <div><dt>Facts</dt><dd>Groq <code>gpt-oss-120b</code>. <b>No key:</b> negation-aware keyword rules.</dd></div>
+          <div><dt>Speaking</dt><dd>Sarvam Bulbul v3. <b>No key:</b> the browser voice.</dd></div>
+          <div><dt>Family alert</dt><dd>Telegram for the prototype. Production needs WhatsApp Business.</dd></div>
+        </dl>
+        <div class="sub" style="margin-top:26px;color:var(--ink)">
+          <b>Ruko runs with no keys at all.</b> Keys change how well it hears. Never the verdict.</div>
+      </div>
+      <div>
+        <div class="sub" style="font-size:28px;font-weight:700;color:var(--ink)">Android — not replaceable</div>
+        <dl class="rows">
+          <div><dt>It must be the phone app</dt><dd>Only the default dialer (<code>ROLE_DIALER</code>) gets
+            <code>Call.hold()</code>. So we ship a full dialer, and face a Play Store policy review.</dd></div>
+          <div><dt>Hold is not guaranteed</dt><dd>Some operators refuse it, long holds drop, dual-SIM can differ.
+            Fall back to mute; plan a verdict in ~75 s.</dd></div>
+        </dl>
+        <div class="box warn" style="margin-top:30px">
+          <h3>The one that could kill the product</h3>
+          <p>Mute silences <em>her</em>, not the caller, and no public API injects audio into a call — so the hold
+            message plays on the loudspeaker. If the caller can hear Ruko, Ruko is dangerous. Spike S5 is a
+            stop-the-project gate.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pnum">06</div>
+</section>
+
+<!-- 7 ─── launch -->
+<section class="page">
+  <div class="kick">Launch plan</div>
+  <h2>Prove the audio first.<br>Everything else is downstream.</h2>
+  <div class="rule" style="margin:28px 0 10px"></div>
+  <div class="body" style="justify-content:flex-start">
+    <div class="phase">
+      <div><div class="pl">PHASE 0</div><div class="pw">Weeks 1–2</div></div>
+      <div><div class="pt">Prove the call mechanics <span class="tag">go / no-go</span></div>
+        <ul><li>Spikes S1–S5 on three phones, two operators.</li>
+            <li><b>If the caller can hear Ruko, we stop and redesign.</b> Nothing else is built until this passes.</li>
+            <li>Check every playbook fact against MHA, I4C or RBI. A wrong fact in a crisis is worse than silence.</li></ul></div>
+    </div>
+    <div class="phase">
+      <div><div class="pl">PHASE 1</div><div class="pw">90 days</div></div>
+      <div><div class="pt">Sideload pilot, 50 households</div>
+        <ul><li>Targets: <b>≥70 %</b> of scam verdicts end in Disconnect · <b>&lt;5 %</b> still send money.</li>
+            <li><b>The metric that decides whether this lives:</b> does an elder touch Ruko again on a later call?</li></ul></div>
+    </div>
+    <div class="phase">
+      <div><div class="pl">PHASE 2</div><div class="pw">Starts day 1</div></div>
+      <div><div class="pt">Play Store review <span class="tag">longest pole</span></div>
+        <ul><li>A default-dialer app needs a Default-Handler declaration and policy review. Filed first, not last.</li></ul></div>
+    </div>
+    <div class="phase">
+      <div><div class="pl">PHASE 3</div><div class="pw">After the pilot reads</div></div>
+      <div><div class="pt">Reach</div>
+        <ul><li>WhatsApp alerts, where Indian families actually are. Then the remaining languages.</li></ul></div>
+    </div>
+  </div>
+  <div class="cite">Phases 0–2 come from constraints documented in Plan.MD and app-gotchas.md.</div>
+  <div class="pnum">07</div>
+</section>
+
+<!-- 8 ─── risk + close -->
+<section class="page dark">
+  <div class="kick">The honest part</div>
+  <h2>What would make this fail.</h2>
+  <div class="rule"></div>
+  <div class="body">
+    <div class="g2" style="gap:80px">
+      <div>
+        <div style="font-size:34px;font-weight:700;line-height:1.3">Ruko needs one touch from a person
+          who has just been told to touch nothing.</div>
+        <div class="sub" style="margin-top:24px">Fear may win and the button stays unpressed. So the family installs
+          it and runs a test call, the button grows on unknown numbers, and Ruko asks her for a story, never
+          for a decision.</div>
+      </div>
+      <div>
+        <div style="font-size:34px;font-weight:700;line-height:1.3">We wrote the test cases ourselves.</div>
+        <div class="sub" style="margin-top:24px">139 tests pass, 100 % of 29 scam stories caught, 0 % of 12 genuine
+          calls flagged — but we wrote those stories. It measures the rules, not real accuracy. No elder has used
+          Ruko on a real call. That is what the pilot is for.</div>
+      </div>
+    </div>
+    <div class="rule" style="margin:56px 0"></div>
+    <div class="g3">
+      <div><div class="kick">Live demo</div><div style="font-size:33px;font-weight:700;margin-top:14px">ruko-eight.vercel.app</div></div>
+      <div><div class="kick">Source</div><div style="font-size:33px;font-weight:700;margin-top:14px">github.com/himanshu007-creator/ruko</div></div>
+      <div><div class="kick">Scammed?</div><div style="font-size:33px;font-weight:700;margin-top:14px;color:#ff8a80">Call 1930</div></div>
+    </div>
+  </div>
+  <div class="pnum">08</div>
+</section>

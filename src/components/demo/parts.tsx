@@ -8,7 +8,7 @@ import {
 import { TOUCH_QUESTIONS } from "@/lib/dialog/manager";
 import { t } from "@/lib/dialog/templates";
 import { LANGUAGE_NAMES, ui } from "@/lib/i18n";
-import { SIGNAL_WORDS } from "@/lib/risk/playbooks";
+import { factLang, SIGNAL_WORDS } from "@/lib/risk/playbooks";
 import { LANGS, type Lang, type Signals } from "@/lib/types";
 import type { Activity, Caption, Verdict } from "@/client/useRuko";
 import type { ListenState } from "@/client/turnAssembler";
@@ -79,7 +79,7 @@ function StreamText({ text, stream }: { text: string; stream: boolean }) {
 /** Large captions for every sentence. Polite live region for screen readers. */
 export function Captions({ captions, interim, lang }: { captions: Caption[]; interim: string; lang: Lang }) {
   const shown = captions.filter((c) => c.who !== "caller");
-  const label = (who: Caption["who"]) => (who === "ruko" ? "Ruko" : who === "elder" ? (lang === "hi-IN" ? "आप" : "You") : "Info");
+  const label = (who: Caption["who"]) => (who === "ruko" ? "Ruko" : who === "elder" ? ui("you", lang) : "Info");
   return (
     <div aria-live="polite" aria-relevant="additions" className="flex flex-col gap-3">
       <AnimatePresence initial={false}>
@@ -249,7 +249,7 @@ export function VerdictCard({ verdict, lang }: { verdict: Verdict; lang: Lang })
                 transition={{ delay: 0.3 + i * 0.08 }}
                 className="rounded-full bg-white/10 px-3 py-1 text-[16px] ring-1 ring-white/20"
               >
-                {lang === "hi-IN" ? SIGNAL_WORDS[k].hi : SIGNAL_WORDS[k].en}
+                {SIGNAL_WORDS[k][factLang(lang)]}
               </m.li>
             ))}
           </ul>

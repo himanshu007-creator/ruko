@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Noto+Sans+Devanagari:wght@700&display=swap" rel="stylesheet">
+<style>
+  /* YouTube thumbnail, 1280x720. It has to read at 210x118 in a sidebar, so: four words
+     of headline, one focal image, and nothing smaller than ~26px. */
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:1280px;height:720px;overflow:hidden;background:#14111f;
+    font-family:"Plus Jakarta Sans","Noto Sans Devanagari",sans-serif;color:#fff}
+  .glow{position:absolute;border-radius:50%;filter:blur(120px)}
+  .g1{width:820px;height:820px;left:-200px;top:-180px;background:rgba(242,84,91,.42)}
+  .g2{width:700px;height:700px;right:-160px;bottom:-240px;background:rgba(139,124,246,.34)}
+  .wrap{position:absolute;inset:0;display:flex;align-items:center;gap:30px;padding:48px 52px}
+  .left{flex:1;z-index:2}
+  .eyebrow{display:inline-block;font-size:25px;font-weight:800;letter-spacing:.1em;
+    background:#e5383f;padding:9px 18px;border-radius:9px;margin-bottom:24px}
+  h1{font-size:112px;font-weight:800;letter-spacing:-.045em;line-height:.92}
+  .isnt{color:#ff8a80}
+  .sub{font-size:33px;font-weight:600;color:rgba(255,255,255,.88);margin-top:26px;line-height:1.3}
+  .sub b{color:#ffc24b}
+  .right{position:relative;width:360px;height:100%;display:flex;align-items:center;justify-content:center;z-index:2}
+  .phone{height:560px;width:330px;border-radius:38px;border:5px solid rgba(255,255,255,.16);
+    box-shadow:0 36px 90px rgba(0,0,0,.65);object-fit:cover;object-position:top center}
+</style>
+<div class="glow g1"></div><div class="glow g2"></div>
+<div class="wrap">
+  <div class="left">
+    <div class="eyebrow">INDIA · 2,97,727 VICTIMS</div>
+    <h1>DIGITAL ARREST<br><span class="isnt">IS NOT REAL.</span></h1>
+    <div class="sub">One button proves it —<br><b>while the call is still on.</b></div>
+  </div>
+  <div class="right"><img class="phone" src="../../docs/screenshots/shot-verdict.png" alt=""></div>
+</div>

@@ -43,8 +43,17 @@ export async function transcribe(
   return { text: (body.transcript ?? "").trim(), ms: Date.now() - started, language: body.language_code ?? null };
 }
 
-/** Text to speech: returns a WAV file. Pace 0.85 by default, 0.7 after "slower". */
-export async function speak(text: string, lang: Lang, pace = 0.85): Promise<ArrayBuffer | null> {
+/**
+ * Text to speech: returns a WAV file. Pace 0.85 by default, 0.7 after "slower".
+ * `speaker` overrides the configured voice, so the demo's scripted fraudster can sound
+ * like a different person from Ruko instead of falling back to the browser voice.
+ */
+export async function speak(
+  text: string,
+  lang: Lang,
+  pace = 0.85,
+  speaker = config.sarvamSpeaker,
+): Promise<ArrayBuffer | null> {
   if (!config.sarvamKey) throw new Error("key_not_set");
   const res = await withRetry(() =>
     fetch(`${config.sarvamBaseUrl}/text-to-speech`, {
@@ -54,7 +63,7 @@ export async function speak(text: string, lang: Lang, pace = 0.85): Promise<Arra
         text: text.slice(0, 2500),
         language_code: lang,
         model: config.sarvamTtsModel,
-        speaker: config.sarvamSpeaker,
+        speaker,
         pace: Math.min(2, Math.max(0.5, pace)),
         speech_sample_rate: 22050,
         output_audio_codec: "wav",

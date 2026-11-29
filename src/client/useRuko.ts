@@ -177,6 +177,35 @@ export function useRuko(profile: Profile) {
     speakDoneRef.current = null;
   }, []);
 
+  /**
+   * Play one line through Sarvam Bulbul. Returns false when Sarvam is not available, so every
+   * caller can fall back to the browser voice. `voice` is a role, not a speaker id: the server
+   * maps "caller" to its own deep voice for the demo's fake officer.
+   */
+  const playTts = useCallback(
+    async (text: string, lang: string, pace: number, voice: "ruko" | "caller") => {
+      if (capsRef.current?.tts !== "sarvam") return false;
+      const res = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text, lang, pace, voice }),
+      }).catch(() => null);
+      if (!res?.ok) return false;
+      const url = URL.createObjectURL(await res.blob());
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      await new Promise<void>((resolve) => {
+        speakDoneRef.current = resolve;
+        audio.onended = () => resolve();
+        audio.onerror = () => resolve();
+        audio.play().catch(() => resolve());
+      });
+      URL.revokeObjectURL(url);
+      return true;
+    },
+    [],
+  );
+
   const speak = useCallback(async (text: string, lang?: Lang) => {
     if (!text) return;
     const l = lang ?? sessionRef.current?.lang ?? profileRef.current.lang;
@@ -190,26 +219,7 @@ export function useRuko(profile: Profile) {
     listenerRef.current?.setPaused(true);
     setActivity("speaking");
     try {
-      if (capsRef.current?.tts === "sarvam") {
-        const res = await fetch("/api/tts", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ text, lang: l, pace }),
-        });
-        if (res.ok) {
-          const url = URL.createObjectURL(await res.blob());
-          const audio = new Audio(url);
-          audioRef.current = audio;
-          await new Promise<void>((resolve) => {
-            speakDoneRef.current = resolve;
-            audio.onended = () => resolve();
-            audio.onerror = () => resolve();
-            audio.play().catch(() => resolve());
-          });
-          URL.revokeObjectURL(url);
-          return;
-        }
-      }
+      if (await playTts(text, l, pace, "ruko")) return;
       await browserSpeak(text, browserLang(l), { rate: pace + 0.1, prefer: "female" });
     } catch {
       /* TTS fails: the caption is already on screen */
@@ -217,7 +227,7 @@ export function useRuko(profile: Profile) {
       speakDoneRef.current = null;
       listenerRef.current?.setPaused(false);
     }
-  }, []);
+  }, [playTts]);
 
   // ---------------- listening ----------------
 
@@ -733,10 +743,13 @@ export function useRuko(profile: Profile) {
       if (phaseRef.current !== "in_call") return;
       addCaption("caller", line.text);
       setCallerLine(line);
-      await browserSpeak(line.text, line.lang, { rate: 1.05, pitch: 0.7, prefer: "male" });
+      // A real voice makes the pressure land. Browser speech only if Sarvam is not configured.
+      if (!(await playTts(line.text, line.lang, 1, "caller"))) {
+        await browserSpeak(line.text, line.lang, { rate: 1.05, pitch: 0.7, prefer: "male" });
+      }
       setCallerLine((cur) => (cur?.id === line.id ? null : cur));
     },
-    [addCaption],
+    [addCaption, playTts],
   );
 
   /** The scripted scammer: speaks each line in turn while the call is live. */
