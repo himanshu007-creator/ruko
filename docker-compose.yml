@@ -1,0 +1,21 @@
+# One command: docker compose up --build   →   open http://localhost:3000
+# No keys are needed. Every key below is optional; without it Ruko uses browser
+# speech, keyword rules and an on-screen family alert preview.
+services:
+  ruko:
+    build: .
+    image: ruko:latest
+    ports:
+      - "3000:3000"
+    environment:
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      SARVAM_STT_MODEL: ${SARVAM_STT_MODEL:-saaras:v3}
+      SARVAM_TTS_MODEL: ${SARVAM_TTS_MODEL:-bulbul:v3}
+      SARVAM_TTS_SPEAKER: ${SARVAM_TTS_SPEAKER:-priya}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4.1}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TOKEN_SECRET: ${TOKEN_SECRET:-}
+    restart: unless-stopped

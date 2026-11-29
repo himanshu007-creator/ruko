@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+/* Ruko design tokens (Plan.MD 4.2). Every text/background pair is 7:1 or more.
+   Never green: green means "safe", and Ruko never says "safe". */
+:root {
+  --background: #ffffff;
+  --surface: #f2f4f7;
+  --foreground: #111111;
+  --muted: #3b4555;
+  --primary: #b42318;
+  --risk-high: #b42318;
+  --risk-medium: #8a3a05;
+  --risk-low: #175cd3;
+  --risk-high-bg: #fef3f2;
+  --risk-medium-bg: #fffaeb;
+  --risk-low-bg: #eff8ff;
+  --border: #98a2b3;
+  --phone: #0b0b0c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0b0c;
+    --surface: #1d2026;
+    --foreground: #f5f5f5;
+    --muted: #d0d5dd;
+    --primary: #f97066;
+    --risk-high: #f97066;
+    --risk-medium: #fdb022;
+    --risk-low: #84adff;
+    --risk-high-bg: #2a0f0d;
+    --risk-medium-bg: #2a1d05;
+    --risk-low-bg: #0b1a33;
+    --border: #667085;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-risk-high: var(--risk-high);
+  --color-risk-medium: var(--risk-medium);
+  --color-risk-low: var(--risk-low);
+  --color-risk-high-bg: var(--risk-high-bg);
+  --color-risk-medium-bg: var(--risk-medium-bg);
+  --color-risk-low-bg: var(--risk-low-bg);
+  --color-border: var(--border);
+  --font-sans: "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  font-size: 20px; /* body text is 20 px or more */
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+/* The phone screen is always dark, like a real in-call screen: white on near-black. */
+.phone-screen {
+  --background: #0b0b0c;
+  --surface: #1d2026;
+  --foreground: #f5f5f5;
+  --muted: #d0d5dd;
+  --primary: #f97066;
+  --risk-high: #f97066;
+  --risk-medium: #fdb022;
+  --risk-low: #84adff;
+  --risk-high-bg: #2a0f0d;
+  --risk-medium-bg: #2a1d05;
+  --risk-low-bg: #0b1a33;
+  --border: #667085;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+:focus-visible {
+  outline: 4px solid #84adff;
+  outline-offset: 3px;
+}
+
+@keyframes ruko-breathe {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(249 112 102 / 0.55); }
+  50% { transform: scale(1.03); box-shadow: 0 0 0 18px rgb(249 112 102 / 0); }
+}
+@keyframes ruko-ring {
+  0% { transform: scale(0.6); opacity: 0.8; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes ruko-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+@keyframes ruko-dots {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.animate-breathe { animation: ruko-breathe 4s ease-in-out infinite; }
+.animate-ring { animation: ruko-ring 1.8s ease-out infinite; }
+.animate-shake { animation: ruko-shake 0.5s ease-in-out 1; }
+.animate-dot { animation: ruko-dots 0.9s ease-in-out infinite; }
+
+/* System "reduce motion": stop all movement, show the first frame. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-breathe, .animate-ring, .animate-shake, .animate-dot { animation: none !important; }
+}

@@ -1,0 +1,795 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { buildAlertText, buildChoiceUpdate, type ElderChoice } from "@/lib/alert";
+import { handleAnswers, handleCallEvent, handleSilence, handleTurn, newSession } from "@/lib/dialog/manager";
+import { t } from "@/lib/dialog/templates";
+import { extractKeywords } from "@/lib/extract/keywords";
+import { browserLang } from "@/lib/i18n";
+import { PLAYBOOKS } from "@/lib/risk/playbooks";
+import type { Lang, PlaybookId, QuestionId, Risk, RukoEvent, SessionState, Signals, TurnOutput } from "@/lib/types";
+import { browserCanListen, browserSpeak, createBrowserListener, stopBrowserSpeech, type Listener } from "./browserSpeech";
+import { DEFAULT_CALL, type CallerLine, type CallSetup } from "./scenarios";
+import { EnergyVad } from "./vad";
+
+export type Phase = "home" | "incoming" | "in_call" | "hold_message" | "ruko" | "golden" | "ended" | "dialing";
+export type Activity = "idle" | "speaking" | "listening" | "thinking";
+export type CallerHears = "elder" | "hold_message" | "hold_silence" | "nothing";
+
+export interface Caption {
+  id: number;
+  who: "ruko" | "elder" | "caller" | "system";
+  text: string;
+}
+
+export interface Profile {
+  elderName: string;
+  familyName: string;
+  familyPhone: string;
+  bankPhone: string;
+  lang: Lang;
+  autoAlert: boolean;
+}
+
+export const DEFAULT_PROFILE: Profile = {
+  elderName: "Kamla Devi",
+  familyName: "Rahul",
+  familyPhone: "+91 90XXX XXX45",
+  bankPhone: "",
+  lang: "hi-IN",
+  autoAlert: true,
+};
+
+export interface Capabilities {
+  stt: "sarvam" | "browser";
+  tts: "sarvam" | "browser";
+  llm: "llm" | "keywords";
+  telegram: boolean;
+  llmModel: string | null;
+}
+
+export interface Verdict {
+  risk: Risk;
+  playbook: PlaybookId;
+  fact: string;
+  firedSignals: string[];
+}
+
+export interface AlertMessage {
+  id: number;
+  text: string;
+  at: string;
+  status: "sending" | "sent" | "key_not_set" | "failed" | "queued" | "limit";
+}
+
+interface ApiResult {
+  reply: string;
+  events: RukoEvent[];
+  question: QuestionId | null;
+  session: SessionState;
+  transcript: string | null;
+}
+
+const QUEUE_KEY = "ruko.alertQueue";
+
+function vibrate(pattern: number | number[]) {
+  if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(pattern);
+}
+
+export function useRuko(profile: Profile) {
+  const [caps, setCaps] = useState<Capabilities | null>(null);
+  const [phase, setPhase] = useState<Phase>("home");
+  const [call, setCall] = useState<CallSetup>(DEFAULT_CALL);
+  const [callStartedAt, setCallStartedAt] = useState<number | null>(null);
+  const [activity, setActivity] = useState<Activity>("idle");
+  const [callerHears, setCallerHears] = useState<CallerHears>("nothing");
+  const [captions, setCaptions] = useState<Caption[]>([]);
+  const [interim, setInterim] = useState("");
+  const [question, setQuestion] = useState<QuestionId | null>(null);
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [confirmReturn, setConfirmReturn] = useState(false);
+  const [returnedAfterVerdict, setReturnedAfterVerdict] = useState(false);
+  const [touchMode, setTouchMode] = useState(false);
+  const [showLanguage, setShowLanguage] = useState(false);
+  const [nudgeButtons, setNudgeButtons] = useState(false);
+  const [micState, setMicState] = useState<"off" | "on" | "unavailable">("off");
+  const [level, setLevel] = useState(0);
+  const [offline, setOffline] = useState(false);
+  const [alerts, setAlerts] = useState<AlertMessage[]>([]);
+  const [blocked, setBlocked] = useState<string[]>([]);
+  const [dialTarget, setDialTarget] = useState<{ label: string; number: string } | null>(null);
+  const [endChoice, setEndChoice] = useState<ElderChoice | null>(null);
+  const [pulse90, setPulse90] = useState(false);
+  const [dialogState, setDialogState] = useState<SessionState["state"]>("LISTEN");
+
+  // Mutable refs: async flows must read the latest values, not stale closures.
+  const sessionRef = useRef<SessionState | null>(null);
+  const idRef = useRef<{ id: string; token: string } | null>(null);
+  const listenerRef = useRef<Listener | null>(null);
+  const vadRef = useRef<EnergyVad | null>(null);
+  const capsRef = useRef<Capabilities | null>(null);
+  const profileRef = useRef(profile);
+  const callRef = useRef(call);
+  const phaseRef = useRef(phase);
+  const busyRef = useRef(false);
+  const alertSentRef = useRef(false);
+  const autoDetectRef = useRef(false);
+  const silenceTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const captionId = useRef(0);
+  const verdictRef = useRef<Verdict | null>(null);
+  const callStartedRef = useRef<number | null>(null);
+  const sessionCallRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
+  useEffect(() => {
+    callRef.current = call;
+  }, [call]);
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  // Which features have keys? Without the server we stay fully in the browser.
+  useEffect(() => {
+    fetch("/api/config")
+      .then((r) => r.json())
+      .then((c: Capabilities) => {
+        capsRef.current = c;
+        setCaps(c);
+      })
+      .catch(() => {
+        const c: Capabilities = { stt: "browser", tts: "browser", llm: "keywords", telegram: false, llmModel: null };
+        capsRef.current = c;
+        setCaps(c);
+        setOffline(true);
+      });
+  }, []);
+
+  const addCaption = useCallback((who: Caption["who"], text: string) => {
+    if (!text) return;
+    captionId.current += 1;
+    const id = captionId.current;
+    setCaptions((c) => [...c.slice(-30), { id, who, text }]);
+  }, []);
+
+  // ---------------- speech out ----------------
+
+  const stopSpeaking = useCallback(() => {
+    stopBrowserSpeech();
+    audioRef.current?.pause();
+    audioRef.current = null;
+  }, []);
+
+  const speak = useCallback(async (text: string, lang?: Lang) => {
+    if (!text) return;
+    const l = lang ?? sessionRef.current?.lang ?? profileRef.current.lang;
+    const pace = sessionRef.current?.pace ?? 0.85;
+    // Video call: the caller watches the elder. Ruko does not speak: captions and vibration only.
+    if (callRef.current.videoCall && phaseRef.current !== "home") {
+      vibrate(150);
+      await new Promise((r) => setTimeout(r, Math.min(4000, 800 + text.length * 30)));
+      return;
+    }
+    listenerRef.current?.setPaused(true);
+    vadRef.current?.setPaused(true);
+    setActivity("speaking");
+    try {
+      if (capsRef.current?.tts === "sarvam") {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ text, lang: l, pace }),
+        });
+        if (res.ok) {
+          const url = URL.createObjectURL(await res.blob());
+          const audio = new Audio(url);
+          audioRef.current = audio;
+          await new Promise<void>((resolve) => {
+            audio.onended = () => resolve();
+            audio.onerror = () => resolve();
+            audio.play().catch(() => resolve());
+          });
+          URL.revokeObjectURL(url);
+          return;
+        }
+      }
+      await browserSpeak(text, browserLang(l), { rate: pace + 0.1, prefer: "female" });
+    } catch {
+      /* TTS fails: the caption is already on screen */
+    } finally {
+      listenerRef.current?.setPaused(false);
+      vadRef.current?.setPaused(false);
+    }
+  }, []);
+
+  // ---------------- listening ----------------
+
+  const clearSilence = useCallback(() => {
+    silenceTimers.current.forEach(clearTimeout);
+    silenceTimers.current = [];
+  }, []);
+
+  const stopListening = useCallback(() => {
+    clearSilence();
+    listenerRef.current?.stop();
+    listenerRef.current = null;
+    vadRef.current?.stop();
+    vadRef.current = null;
+    setMicState((m) => (m === "unavailable" ? m : "off"));
+    setLevel(0);
+    setInterim("");
+  }, [clearSilence]);
+
+  // Forward declaration through a ref, because turns and listening call each other.
+  const turnRef = useRef<(text: string) => Promise<void>>(async () => {});
+  const audioTurnRef = useRef<(wav: Blob) => Promise<void>>(async () => {});
+  const silenceRef = useRef<() => Promise<void>>(async () => {});
+
+  const armSilence = useCallback(() => {
+    clearSilence();
+    // 10 s of silence: one yes/no question. 20 s: show the buttons. Never a time limit.
+    silenceTimers.current.push(setTimeout(() => void silenceRef.current(), 10_000));
+    silenceTimers.current.push(setTimeout(() => setNudgeButtons(true), 20_000));
+  }, [clearSilence]);
+
+  const startListening = useCallback(async () => {
+    if (listenerRef.current || vadRef.current) return;
+    const lang = sessionRef.current?.lang ?? profileRef.current.lang;
+    try {
+      if (capsRef.current?.stt === "sarvam") {
+        const vad = new EnergyVad({
+          onSegment: (wav) => void audioTurnRef.current(wav),
+          onLevel: (l) => setLevel(l),
+          onSpeechStart: () => clearSilence(),
+          onNoise: () => addCaption("ruko", t("NOISE", lang)),
+        });
+        await vad.start();
+        vadRef.current = vad;
+        setMicState("on");
+      } else if (browserCanListen()) {
+        const l = createBrowserListener(browserLang(lang), {
+          onInterim: (text) => {
+            setInterim(text);
+            clearSilence();
+          },
+          onTurn: (text) => {
+            setInterim("");
+            void turnRef.current(text);
+          },
+          onSpeechStart: () => clearSilence(),
+          onError: (e) => {
+            if (e === "not-allowed" || e === "service-not-allowed" || e === "audio-capture") {
+              setMicState("unavailable");
+              listenerRef.current = null;
+            }
+          },
+        });
+        l?.start();
+        listenerRef.current = l;
+        setMicState(l ? "on" : "unavailable");
+      } else {
+        setMicState("unavailable");
+      }
+    } catch {
+      setMicState("unavailable");
+    }
+    armSilence();
+  }, [addCaption, armSilence, clearSilence]);
+
+  // ---------------- server calls with offline fallback ----------------
+
+  const local = useCallback((out: TurnOutput, transcript: string | null = null): ApiResult => {
+    return { reply: out.reply, events: out.events, question: out.question, session: out.state, transcript };
+  }, []);
+
+  const api = useCallback(
+    async (path: string, body: BodyInit | object, fallback: () => ApiResult): Promise<ApiResult> => {
+      const ids = idRef.current;
+      if (!ids) return fallback();
+      try {
+        const isForm = body instanceof FormData;
+        const res = await fetch(`/api/session/${ids.id}/${path}`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${ids.token}`, ...(isForm ? {} : { "content-type": "application/json" }) },
+          body: isForm ? body : JSON.stringify(body),
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        setOffline(false);
+        return (await res.json()) as ApiResult;
+      } catch {
+        // No internet or server error: run the same rules in the browser.
+        setOffline(true);
+        return fallback();
+      }
+    },
+    [],
+  );
+
+  // ---------------- alerts ----------------
+
+  const postAlert = useCallback(
+    async (kind: "alert" | "choice_update", moneySent: boolean, choice: ElderChoice) => {
+      const s = sessionRef.current;
+      const v = verdictRef.current;
+      const p = profileRef.current;
+      const c = callRef.current;
+      const result = s?.result;
+      const risk: Risk = result?.risk ?? v?.risk ?? "HIGH";
+      const payload = {
+        sessionId: idRef.current?.id ?? "00000000-0000-4000-8000-000000000000",
+        kind,
+        risk,
+        elderName: p.elderName || "Your parent",
+        callerNumber: s?.mode === "after_call" && !callStartedAt ? "Unknown (checked after the call)" : c.callerNumber,
+        inContacts: c.inContacts,
+        playbook: result?.playbook ?? v?.playbook ?? "generic",
+        firedSignals: [...(result?.firedSignals ?? []), ...(moneySent ? ["moneyAlreadySent"] : [])],
+        moneySent,
+        elderChoice: choice,
+        at: new Date().toISOString(),
+      };
+      const preview =
+        kind === "alert" ? buildAlertText({ ...payload, at: new Date(payload.at) }) : buildChoiceUpdate(payload.elderName, choice);
+      const id = Date.now() + Math.random();
+      setAlerts((a) => [...a, { id, text: preview, at: payload.at, status: "sending" }]);
+      const setStatus = (status: AlertMessage["status"]) =>
+        setAlerts((a) => a.map((m) => (m.id === id ? { ...m, status } : m)));
+
+      if (!idRef.current || (typeof navigator !== "undefined" && !navigator.onLine)) {
+        // Offline: keep the alert and send it when the internet returns.
+        const q = JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "[]") as unknown[];
+        localStorage.setItem(QUEUE_KEY, JSON.stringify([...q, { payload, token: idRef.current?.token }]));
+        setStatus("queued");
+        return "queued" as const;
+      }
+      try {
+        const res = await fetch("/api/alert", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${idRef.current.token}` },
+          body: JSON.stringify(payload),
+        });
+        const body = (await res.json()) as { sent: boolean; reason?: string };
+        const status: AlertMessage["status"] = body.sent ? "sent" : body.reason === "key_not_set" ? "key_not_set" : body.reason === "limit" ? "limit" : "failed";
+        setStatus(status);
+        return status;
+      } catch {
+        setStatus("failed");
+        return "failed" as const;
+      }
+    },
+    [callStartedAt],
+  );
+
+  // Send queued alerts when the browser is back online.
+  useEffect(() => {
+    const flush = async () => {
+      const q = JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "[]") as { payload: { sessionId: string }; token?: string }[];
+      if (!q.length) return;
+      localStorage.removeItem(QUEUE_KEY);
+      for (const item of q) {
+        if (!item.token) continue;
+        await fetch("/api/alert", {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${item.token}` },
+          body: JSON.stringify(item.payload),
+        }).catch(() => undefined);
+      }
+      setAlerts((a) => a.map((m) => (m.status === "queued" ? { ...m, status: "sent" } : m)));
+    };
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, []);
+
+  const sendAlert = useCallback(
+    async (moneySent: boolean) => {
+      alertSentRef.current = true;
+      const lang = sessionRef.current?.lang ?? profileRef.current.lang;
+      const family = profileRef.current.familyName || "family";
+      const status = await postAlert("alert", moneySent, "on_hold");
+      if (status === "sent") addCaption("ruko", t("ALERT_SENT", lang, { family }));
+      else if (status === "key_not_set") addCaption("system", "Telegram key not set: the family alert is shown as a preview on the right.");
+      else if (status === "queued") addCaption("system", "No internet: the alert will be sent when the internet returns.");
+      else if (status === "failed") {
+        addCaption("ruko", t("ALERT_FAILED", lang, { family }));
+        vibrate([300, 100, 300]);
+      }
+    },
+    [addCaption, postAlert],
+  );
+
+  const reportChoice = useCallback(
+    (choice: ElderChoice) => {
+      setEndChoice(choice);
+      if (alertSentRef.current) void postAlert("choice_update", false, choice);
+    },
+    [postAlert],
+  );
+
+  // ---------------- call actions ----------------
+
+  const teardown = useCallback(() => {
+    stopListening();
+    stopSpeaking();
+    setActivity("idle");
+    setQuestion(null);
+    setConfirmReturn(false);
+    setTouchMode(false);
+    setNudgeButtons(false);
+    setShowLanguage(false);
+  }, [stopListening, stopSpeaking]);
+
+  const disconnect = useCallback(() => {
+    teardown();
+    setCallerHears("nothing");
+    reportChoice("disconnected");
+    setPhase("ended");
+  }, [reportChoice, teardown]);
+
+  const dial = useCallback(
+    (target: "family" | "1930" | "bank") => {
+      teardown();
+      setCallerHears("nothing");
+      const p = profileRef.current;
+      if (target === "family") {
+        reportChoice("called_family");
+        setDialTarget({ label: p.familyName || "Family", number: p.familyPhone });
+      } else if (target === "1930") {
+        reportChoice("called_1930");
+        setDialTarget({ label: "1930 Cyber Crime Helpline", number: "1930" });
+      } else {
+        setDialTarget({ label: "My bank", number: p.bankPhone });
+      }
+      setPhase("dialing");
+    },
+    [reportChoice, teardown],
+  );
+
+  const returnToCall = useCallback(
+    (confirmed = false) => {
+      // After a HIGH verdict, returning needs a second touch. Voice can never do it.
+      if (verdictRef.current?.risk === "HIGH" && !confirmed) {
+        setConfirmReturn(true);
+        return;
+      }
+      teardown();
+      const ids = idRef.current;
+      if (ids) {
+        void fetch(`/api/session/${ids.id}/event`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${ids.token}` },
+          body: JSON.stringify({ event: "returned_to_call" }),
+        }).catch(() => undefined);
+      }
+      setReturnedAfterVerdict(Boolean(verdictRef.current && verdictRef.current.risk !== "LOW"));
+      reportChoice("returned");
+      setCallerHears("elder");
+      setPhase("in_call");
+    },
+    [reportChoice, teardown],
+  );
+
+  // ---------------- turn handling ----------------
+
+  const applyResult = useCallback(
+    async (r: ApiResult) => {
+      sessionRef.current = r.session;
+      setDialogState(r.session.state);
+      setQuestion(r.question);
+      let command: Extract<RukoEvent, { type: "command" }>["command"] | null = null;
+      let alertMoney: boolean | null = null;
+      for (const e of r.events) {
+        if (e.type === "verdict") {
+          const v = { risk: e.risk, playbook: e.playbook, fact: e.factText, firedSignals: e.firedSignals };
+          verdictRef.current = v;
+          setVerdict(v);
+          setTouchMode(false);
+          if (e.risk === "HIGH") vibrate([400, 200, 400]);
+        } else if (e.type === "golden_hour") {
+          setPhase("golden");
+        } else if (e.type === "show_language") {
+          setShowLanguage(true);
+          autoDetectRef.current = true;
+        } else if (e.type === "show_touch_mode") {
+          setTouchMode(true);
+        } else if (e.type === "send_alert") {
+          alertMoney = e.moneySent;
+        } else if (e.type === "command") {
+          command = e.command;
+        }
+      }
+      addCaption("ruko", r.reply);
+      const speaking = speak(r.reply);
+      if (alertMoney !== null) void sendAlert(alertMoney);
+      await speaking;
+      if (command === "disconnect") return disconnect();
+      if (command === "return_to_call") return returnToCall(true);
+      if (command === "call_family") return dial("family");
+      if (command === "call_1930") return dial("1930");
+      if (phaseRef.current === "ruko" || phaseRef.current === "golden") {
+        setActivity("listening");
+        await startListening();
+        armSilence();
+      }
+    },
+    [addCaption, armSilence, dial, disconnect, returnToCall, sendAlert, speak, startListening],
+  );
+
+  const runTurn = useCallback(
+    async (text: string) => {
+      const s = sessionRef.current;
+      if (!s || busyRef.current) return;
+      busyRef.current = true;
+      clearSilence();
+      setNudgeButtons(false);
+      if (text.trim()) addCaption("elder", text.trim());
+      setActivity("thinking");
+      try {
+        const r = await api("turn", { transcript: text }, () => {
+          const lastQ = s.state === "ASK" ? s.lastQuestion : null;
+          return local(handleTurn(s, text, extractKeywords(text, lastQ)), text);
+        });
+        await applyResult(r);
+      } finally {
+        busyRef.current = false;
+      }
+    },
+    [addCaption, api, applyResult, clearSilence, local],
+  );
+
+  const runAudioTurn = useCallback(
+    async (wav: Blob) => {
+      const s = sessionRef.current;
+      if (!s || busyRef.current) return;
+      busyRef.current = true;
+      clearSilence();
+      setActivity("thinking");
+      try {
+        const form = new FormData();
+        form.append("file", wav, "turn.wav");
+        form.append("autoDetect", String(autoDetectRef.current));
+        // Offline we cannot transcribe: treat it as "not heard" and offer typing/buttons.
+        const r = await api("turn", form, () => local(handleTurn(s, "", extractKeywords("")), ""));
+        if (r.transcript) addCaption("elder", r.transcript);
+        await applyResult(r);
+      } finally {
+        busyRef.current = false;
+      }
+    },
+    [addCaption, api, applyResult, clearSilence, local],
+  );
+
+  const runSilence = useCallback(async () => {
+    const s = sessionRef.current;
+    if (!s || busyRef.current || phaseRef.current !== "ruko") return;
+    busyRef.current = true;
+    try {
+      const r = await api("event", { event: "silence" }, () => local(handleSilence(s)));
+      await applyResult(r);
+    } finally {
+      busyRef.current = false;
+    }
+  }, [api, applyResult, local]);
+
+  useEffect(() => {
+    turnRef.current = runTurn;
+    audioTurnRef.current = runAudioTurn;
+    silenceRef.current = runSilence;
+  }, [runTurn, runAudioTurn, runSilence]);
+
+  const submitAnswers = useCallback(
+    async (answers: Partial<Signals>) => {
+      const s = sessionRef.current;
+      if (!s) return;
+      setActivity("thinking");
+      const r = await api("answers", { answers }, () => local(handleAnswers(s, answers)));
+      await applyResult(r);
+    },
+    [api, applyResult, local],
+  );
+
+  // ---------------- session start ----------------
+
+  const openSession = useCallback(async (mode: SessionState["mode"]) => {
+    const p = profileRef.current;
+    const c = callRef.current;
+    const init = {
+      mode,
+      lang: p.lang,
+      callContext: {
+        inContacts: mode === "after_call" ? null : c.inContacts,
+        international: mode === "after_call" ? null : c.international,
+        videoCall: mode === "after_call" ? false : c.videoCall,
+        numberSource: mode === "after_call" ? ("unknown" as const) : c.numberSource,
+      },
+      elderName: p.elderName,
+      familyName: p.familyName || null,
+      autoAlert: p.autoAlert,
+    };
+    sessionRef.current = newSession({ ...init, hasFamily: Boolean(p.familyName) });
+    idRef.current = null;
+    try {
+      const res = await fetch("/api/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(init),
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) throw new Error();
+      const body = (await res.json()) as { sessionId: string; sessionToken: string; session: SessionState };
+      idRef.current = { id: body.sessionId, token: body.sessionToken };
+      sessionRef.current = body.session;
+      setOffline(false);
+    } catch {
+      setOffline(true);
+    }
+  }, []);
+
+  const resetRuko = useCallback(() => {
+    setCaptions([]);
+    setVerdict(null);
+    verdictRef.current = null;
+    setQuestion(null);
+    setConfirmReturn(false);
+    setReturnedAfterVerdict(false);
+    setTouchMode(false);
+    setShowLanguage(false);
+    setNudgeButtons(false);
+    setEndChoice(null);
+    alertSentRef.current = false;
+    autoDetectRef.current = false;
+  }, []);
+
+  /** The elder touches RUKO: hold message to the caller, hold, greeting, listen. */
+  const touchRuko = useCallback(async () => {
+    // A second touch in the same call continues the same session: Ruko keeps what it learned.
+    const resume = sessionRef.current !== null && sessionCallRef.current !== null && sessionCallRef.current === callStartedRef.current;
+    if (resume) {
+      setConfirmReturn(false);
+      setReturnedAfterVerdict(false);
+    } else {
+      resetRuko();
+    }
+    setPhase("hold_message");
+    const sessionReady = resume
+      ? Promise.resolve()
+      : openSession("in_call_hold").then(() => {
+          sessionCallRef.current = callStartedRef.current;
+        });
+    const video = callRef.current.videoCall;
+    if (!video) {
+      setCallerHears("hold_message");
+      // Hindi, a short pause, then English. Never says "fraud".
+      await browserOrServerSpeakHold(speak);
+    }
+    setCallerHears("hold_silence");
+    await sessionReady;
+    setPhase("ruko");
+    const lang = profileRef.current.lang;
+    const greet = video ? t("GREET_VIDEO", lang) : t("GREET_HOLD", lang);
+    addCaption("ruko", greet);
+    if (sessionRef.current) sessionRef.current = { ...sessionRef.current, lastReply: greet };
+    await speak(greet);
+    setActivity("listening");
+    await startListening();
+  }, [addCaption, openSession, resetRuko, speak, startListening]);
+
+  /** Flow F: check a call after it ended (or a WhatsApp call). No call control. */
+  const checkACall = useCallback(async () => {
+    resetRuko();
+    setAlerts([]);
+    setCallStartedAt(null);
+    setPhase("ruko");
+    await openSession("after_call");
+    const greet = t("GREET_AFTER", profileRef.current.lang);
+    addCaption("ruko", greet);
+    await speak(greet);
+    setActivity("listening");
+    await startListening();
+  }, [addCaption, openSession, resetRuko, speak, startListening]);
+
+  // ---------------- the simulated caller ----------------
+
+  const startCall = useCallback((setup: CallSetup) => {
+    setCall(setup);
+    callRef.current = setup;
+    setCaptions([]);
+    setAlerts([]);
+    setPhase("incoming");
+  }, []);
+
+  const answer = useCallback(() => {
+    const now = Date.now();
+    callStartedRef.current = now;
+    setCallStartedAt(now);
+    setCallerHears("elder");
+    setPulse90(false);
+    setPhase("in_call");
+  }, []);
+
+  const callerSays = useCallback(
+    async (line: CallerLine) => {
+      if (phaseRef.current !== "in_call") return;
+      addCaption("caller", line.text);
+      await browserSpeak(line.text, line.lang, { rate: 1.05, pitch: 0.7, prefer: "male" });
+    },
+    [addCaption],
+  );
+
+  const callerHangsUp = useCallback(async () => {
+    setCallerHears("nothing");
+    if (phaseRef.current === "ruko") {
+      // Ruko continues: "The caller disconnected. Tell me the rest."
+      const s = sessionRef.current;
+      if (!s) return;
+      const r = await api("event", { event: "caller_disconnected" }, () => local(handleCallEvent(s, "caller_disconnected")));
+      await applyResult(r);
+    } else if (phaseRef.current === "in_call" || phaseRef.current === "incoming") {
+      teardown();
+      setPhase("ended");
+    }
+  }, [api, applyResult, local, teardown]);
+
+  const goHome = useCallback(() => {
+    teardown();
+    setCallerHears("nothing");
+    setCallStartedAt(null);
+    callStartedRef.current = null;
+    sessionCallRef.current = null;
+    setDialTarget(null);
+    setPhase("home");
+  }, [teardown]);
+
+  const block = useCallback(() => {
+    setBlocked((b) => (b.includes(callRef.current.callerNumber) ? b : [...b, callRef.current.callerNumber]));
+  }, []);
+
+  // One vibration at 90 s on an unknown number, and the button grows.
+  useEffect(() => {
+    if (phase !== "in_call" || !callStartedAt || call.inContacts) return;
+    const left = 90_000 - (Date.now() - callStartedAt);
+    if (left <= 0) return;
+    const timer = setTimeout(() => {
+      vibrate(500);
+      setPulse90(true);
+    }, left);
+    return () => clearTimeout(timer);
+  }, [phase, callStartedAt, call.inContacts]);
+
+  useEffect(() => () => teardown(), [teardown]);
+
+  const changeLanguage = useCallback(
+    (lang: Lang) => {
+      if (sessionRef.current) sessionRef.current = { ...sessionRef.current, lang };
+      setShowLanguage(false);
+      // Restart listening in the new language.
+      stopListening();
+      if (phaseRef.current === "ruko") {
+        setActivity("listening");
+        void startListening();
+      }
+    },
+    [startListening, stopListening],
+  );
+
+  return {
+    caps, phase, call, callStartedAt, activity, callerHears, captions, interim, question, verdict,
+    confirmReturn, returnedAfterVerdict, touchMode, showLanguage, nudgeButtons, micState, level, offline,
+    alerts, blocked, dialTarget, endChoice, pulse90, dialogState,
+    sessionLang: () => sessionRef.current?.lang ?? profile.lang,
+    actions: {
+      startCall, answer, decline: goHome, callerSays, callerHangsUp, touchRuko, checkACall, runTurn,
+      submitAnswers, disconnect, returnToCall, cancelReturn: () => setConfirmReturn(false), dial, goHome, block,
+      setTouchMode, changeLanguage, setCall, playbookFact: (id: PlaybookId) => PLAYBOOKS[id].fact,
+    },
+  };
+}
+
+/** Play the hold message: Hindi, 400 ms pause, English (about 7 s). */
+async function browserOrServerSpeakHold(speak: (text: string, lang?: Lang) => Promise<void>) {
+  await speak(t("HOLD_MESSAGE", "hi-IN"), "hi-IN");
+  await new Promise((r) => setTimeout(r, 400));
+  await speak(t("HOLD_MESSAGE", "en-IN"), "en-IN");
+}
