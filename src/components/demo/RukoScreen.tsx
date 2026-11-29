@@ -2,7 +2,7 @@
 
 import { AnimatePresence, m } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Hand, Keyboard, Pause, Phone, PhoneOff, Repeat, Turtle, Users, Video, WifiOff } from "lucide-react";
+import { Check, Hand, Keyboard, MoreHorizontal, Pause, Phone, PhoneOff, Repeat, Turtle, Users, Video, WifiOff } from "lucide-react";
 import { browserLang, ui } from "@/lib/i18n";
 import type { Lang } from "@/lib/types";
 import { browserSpeak } from "@/client/browserSpeech";
@@ -52,6 +52,7 @@ export function RukoScreen({ r, profile, lang }: { r: Ruko; profile: Profile; la
   const inCall = Boolean(r.callStartedAt) && r.callerHears !== "nothing";
   const busy = r.activity === "thinking";
   const [typing, setTyping] = useState(false);
+  const [more, setMore] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -76,6 +77,16 @@ export function RukoScreen({ r, profile, lang }: { r: Ruko; profile: Profile; la
   const label = orbLabel(r.activity, r.listenState.state, lang);
   const waiting = r.activity === "listening" && r.listenState.state === "waiting";
   const showType = typing || (r.micState === "unavailable" && !r.verdict);
+
+  // After the verdict there is exactly one thing worth doing. Fear narrows attention, so a
+  // frightened person reads one button and not a menu (app-gotchas.md §4). Everything else
+  // moves behind "Other choices".
+  const primary =
+    r.verdict?.risk === "HIGH" && inCall
+      ? { tone: "danger" as const, icon: PhoneOff, text: ui("hangUpNow", lang), run: r.actions.disconnect }
+      : inCall
+        ? { tone: "neutral" as const, icon: Phone, text: ui("returnToCall", lang), run: () => r.actions.returnToCall(false) }
+        : { tone: "neutral" as const, icon: Check, text: ui("backHome", lang), run: r.actions.goHome };
 
   return (
     <m.div
@@ -164,31 +175,21 @@ export function RukoScreen({ r, profile, lang }: { r: Ruko; profile: Profile; la
 
         {r.verdict ? (
           <>
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2 text-[15px] text-muted-foreground">
-                <span className={cn("size-2.5 rounded-full", r.activity === "listening" ? "animate-pulse bg-[#9bbcff]" : "bg-white/30")} />
-                {label}
-              </span>
-              <button
-                type="button"
-                onClick={() => setTyping((v) => !v)}
-                aria-expanded={typing}
-                className="flex min-h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-[16px]"
-              >
-                <Keyboard className="size-4" aria-hidden="true" /> {ui("type", lang)}
-              </button>
+            <BigButton tone={primary.tone} icon={primary.icon} onClick={primary.run} className="min-h-[84px] w-full text-[25px]">
+              {primary.text}
+            </BigButton>
+            <div className="grid grid-cols-2 gap-2">
+              <BigButton tone="glass" icon={MoreHorizontal} size="md" onClick={() => setMore(true)}>
+                {ui("moreChoices", lang)}
+              </BigButton>
+              <BigButton tone="glass" icon={Keyboard} size="md" onClick={() => setTyping((v) => !v)}>
+                {ui("type", lang)}
+              </BigButton>
             </div>
-            <ChoiceBar
-              lang={lang}
-              familyName={profile.familyName}
-              canReturn={inCall}
-              disconnectLabel={inCall ? undefined : ui("backHome", lang)}
-              onDisconnect={inCall ? r.actions.disconnect : r.actions.goHome}
-              onReturn={() => r.actions.returnToCall(false)}
-              onFamily={() => r.actions.dial("family")}
-              on1930={() => r.actions.dial("1930")}
-              onPaid={() => void r.actions.runTurn("I already paid")}
-            />
+            <span className="flex items-center gap-2 text-[15px] text-muted-foreground">
+              <span className={cn("size-2.5 rounded-full", r.activity === "listening" ? "animate-pulse bg-[#9bbcff]" : "bg-white/30")} />
+              {label}
+            </span>
           </>
         ) : (
           <>
@@ -249,6 +250,29 @@ export function RukoScreen({ r, profile, lang }: { r: Ruko; profile: Profile; la
       </PhoneSheet>
       <PhoneSheet open={r.touchMode && !r.verdict} title={ui("touchTitle", lang)} onClose={() => r.actions.setTouchMode(false)}>
         <TouchMode lang={lang} onDone={(a) => void r.actions.submitAnswers(a)} speak={speakTouch} />
+      </PhoneSheet>
+      <PhoneSheet open={more} title={ui("moreChoices", lang)} onClose={() => setMore(false)}>
+        <div className="grid gap-2.5 pb-2">
+          <ChoiceBar
+            lang={lang}
+            familyName={profile.familyName}
+            canReturn={inCall}
+            disconnectLabel={inCall ? undefined : ui("backHome", lang)}
+            onDisconnect={inCall ? r.actions.disconnect : r.actions.goHome}
+            onReturn={() => r.actions.returnToCall(false)}
+            onFamily={() => r.actions.dial("family")}
+            on1930={() => r.actions.dial("1930")}
+            onPaid={() => void r.actions.runTurn("I already paid")}
+          />
+          <div className="grid grid-cols-2 gap-2.5">
+            <BigButton tone="glass" icon={Repeat} size="md" disabled={busy} onClick={() => { setMore(false); void r.actions.runTurn("repeat"); }}>
+              {ui("repeat", lang)}
+            </BigButton>
+            <BigButton tone="glass" icon={Turtle} size="md" disabled={busy} onClick={() => { setMore(false); void r.actions.runTurn("slower"); }}>
+              {ui("slower", lang)}
+            </BigButton>
+          </div>
+        </div>
       </PhoneSheet>
       <PhoneSheet open={r.confirmReturn} title={ui("confirmReturn", lang)} role="alertdialog">
         <div className="grid grid-cols-2 gap-2.5 pb-2">

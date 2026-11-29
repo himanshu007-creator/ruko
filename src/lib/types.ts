@@ -118,7 +118,9 @@ export type RukoEvent =
   | { type: "golden_hour" }
   | { type: "pace"; pace: number }
   | { type: "show_language" }
-  | { type: "show_touch_mode" };
+  | { type: "show_touch_mode" }
+  /** The elder spoke another language. The reply, the voice and the screen all follow them. */
+  | { type: "lang"; lang: Lang };
 
 export interface TurnOutput {
   state: SessionState;

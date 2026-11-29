@@ -41,7 +41,7 @@ export async function transcribeGroq(
   autoDetect = false,
   fetchImpl: typeof fetch = fetch,
   key = config.groqKey,
-): Promise<{ text: string; ms: number }> {
+): Promise<{ text: string; ms: number; language: string | null }> {
   if (!key) throw new Error("key_not_set");
   if (audio.size > MAX_AUDIO_BYTES) throw new Error("audio_too_large");
   const started = Date.now();
@@ -57,9 +57,10 @@ export async function transcribeGroq(
     await new Promise((r) => setTimeout(r, 400));
     res = await call();
   }
-  if (!res.ok) return { text: "", ms: Date.now() - started };
+  if (!res.ok) return { text: "", ms: Date.now() - started, language: null };
   const body = (await res.json()) as { text?: string };
-  return { text: cleanWhisper(body.text ?? ""), ms: Date.now() - started };
+  // Whisper reports the language only with verbose_json; detectLang falls back to the script.
+  return { text: cleanWhisper(body.text ?? ""), ms: Date.now() - started, language: null };
 }
 
 /** Whisper sometimes "hears" its own prompt or stock phrases in silence. Drop those. */

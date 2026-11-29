@@ -95,6 +95,16 @@ const UI = {
   addCall: { en: "Add", hi: "जोड़ें" },
   end: { en: "End", hi: "काटें" },
   family: { en: "family", hi: "परिवार" },
+  // v3: closing the loop. After a verdict there is one action, not a menu.
+  hangUpNow: { en: "Hang up now", hi: "अभी फ़ोन काटिए" },
+  moreChoices: { en: "Other choices", hi: "और विकल्प" },
+  whatHappened: { en: "What happened", hi: "क्या हुआ" },
+  familyTold: { en: "{family} was told", hi: "{family} को बता दिया" },
+  familyNotTold: { en: "Nobody was told yet", hi: "अभी किसी को नहीं बताया" },
+  outOfCall: { en: "You are out of that call.", hi: "आप उस कॉल से बाहर हैं।" },
+  doThisNext: { en: "Do this next", hi: "अब यह कीजिए" },
+  dontPayEver: { en: "Do not send money. Not now, not later.", hi: "पैसे मत भेजिए। अभी भी नहीं, बाद में भी नहीं।" },
+  theyMayCallAgain: { en: "They may call again from a new number.", hi: "वे नए नंबर से फिर फ़ोन कर सकते हैं।" },
 } as const;
 
 export type UiKey = keyof typeof UI;

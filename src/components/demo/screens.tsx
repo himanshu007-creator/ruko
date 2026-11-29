@@ -423,17 +423,76 @@ export function GoldenScreen({ r, profile, lang }: { r: Ruko; profile: Profile; 
 
 // ---------------------------------------------------------------- Ended / Dialing
 
+/**
+ * The end of the loop. A verdict is not an ending: the elder needs to know what happened,
+ * who was told, and the one thing to do next. Without this the session simply stops.
+ */
 export function EndedScreen({ r, lang }: { r: Ruko; lang: Lang }) {
-  const happy = !r.verdict || r.endChoice === "disconnected";
+  const v = r.verdict;
+  const scam = Boolean(v && v.risk !== "LOW");
+  const told = r.alerts.length > 0;
+  const blocked = r.blocked.includes(r.call.callerNumber);
+  const verdictKey = v?.risk === "HIGH" ? "verdictHigh" : v?.risk === "MEDIUM" ? "verdictMedium" : "verdictLow";
+
   return (
-    <m.div {...screen} className="flex flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
-      <Mascot mood={happy ? "happy" : "idle"} className="size-44" />
-      <p className="font-heading text-[30px] font-bold">{ui("callEnded", lang)}</p>
-      <p className="text-[18px] text-muted-foreground tabular-nums">{r.call.callerNumber}</p>
-      {r.verdict && r.verdict.risk !== "LOW" && (
-        <BlockButton blocked={r.blocked.includes(r.call.callerNumber)} onBlock={r.actions.block} lang={lang} />
+    <m.div {...screen} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pt-4 pb-5">
+      <div className="flex items-center gap-3">
+        <Mascot mood={!scam || r.endChoice === "disconnected" ? "happy" : "idle"} className="size-20 shrink-0" />
+        <div className="min-w-0">
+          <p className="font-heading text-[26px] leading-tight font-bold">{ui("callEnded", lang)}</p>
+          <p className="text-[17px] text-muted-foreground tabular-nums">{r.call.callerNumber}</p>
+        </div>
+      </div>
+
+      {v && (
+        <section className="rounded-3xl bg-white/8 p-4 ring-1 ring-white/12" aria-label={ui("whatHappened", lang)}>
+          <p className="text-[15px] tracking-wide text-muted-foreground uppercase">{ui("whatHappened", lang)}</p>
+          <p
+            className={cn(
+              "mt-1 font-heading text-[24px] font-extrabold",
+              v.risk === "HIGH" ? "text-risk-high" : v.risk === "MEDIUM" ? "text-risk-medium" : "text-risk-low",
+            )}
+          >
+            {ui(verdictKey, lang)}
+          </p>
+          <ul className="mt-3 grid gap-2 text-[17px]">
+            {r.endChoice === "disconnected" && (
+              <li className="flex items-start gap-2">
+                <PhoneOff className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                {ui("outOfCall", lang)}
+              </li>
+            )}
+            <li className="flex items-start gap-2">
+              <Users className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              {told ? ui("familyTold", lang, { family: ui("family", lang) }) : ui("familyNotTold", lang)}
+            </li>
+            {scam && (
+              <li className="flex items-start gap-2">
+                <ShieldAlert className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                {ui("dontPayEver", lang)}
+              </li>
+            )}
+          </ul>
+        </section>
       )}
-      <BigButton tone="neutral" className="w-full" onClick={r.actions.goHome}>
+
+      {scam && (
+        <section className="grid gap-2.5">
+          <p className="text-[15px] tracking-wide text-muted-foreground uppercase">{ui("doThisNext", lang)}</p>
+          {!blocked && <p className="-mt-1 text-[16px] text-muted-foreground">{ui("theyMayCallAgain", lang)}</p>}
+          <BlockButton blocked={blocked} onBlock={r.actions.block} lang={lang} />
+          {!told && (
+            <BigButton tone="glass" icon={Users} size="md" onClick={() => r.actions.dial("family")}>
+              {ui("callFamily", lang, { family: ui("family", lang) })}
+            </BigButton>
+          )}
+          <BigButton tone="info" icon={Phone} size="md" onClick={() => r.actions.dial("1930")}>
+            {ui("call1930", lang)}
+          </BigButton>
+        </section>
+      )}
+
+      <BigButton tone="neutral" className="mt-auto w-full" onClick={r.actions.goHome}>
         {ui("backHome", lang)}
       </BigButton>
     </m.div>

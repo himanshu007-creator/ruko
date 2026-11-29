@@ -104,6 +104,8 @@ export function useRuko(profile: Profile) {
   const [endChoice, setEndChoice] = useState<ElderChoice | null>(null);
   const [pulse90, setPulse90] = useState(false);
   const [dialogState, setDialogState] = useState<SessionState["state"]>("LISTEN");
+  // The language the elder is actually speaking. A ref alone would not re-render the screen.
+  const [spokenLang, setSpokenLang] = useState<Lang>(profile.lang);
   const [listenState, setListenState] = useState<{ state: ListenState; waitMs: number; at: number }>({ state: "idle", waitMs: 0, at: 0 });
   const [listenerKind, setListenerKind] = useState<ListenerKind | null>(null);
   const [callerLine, setCallerLine] = useState<CallerLine | null>(null);
@@ -490,6 +492,7 @@ export function useRuko(profile: Profile) {
     async (r: ApiResult) => {
       sessionRef.current = r.session;
       setDialogState(r.session.state);
+      setSpokenLang(r.session.lang);
       setQuestion(r.question);
       let command: Extract<RukoEvent, { type: "command" }>["command"] | null = null;
       let alertMoney: boolean | null = null;
@@ -505,6 +508,10 @@ export function useRuko(profile: Profile) {
         } else if (e.type === "show_language") {
           setShowLanguage(true);
           autoDetectRef.current = true;
+        } else if (e.type === "lang") {
+          // The next startListening() reads the new language from the session, so
+          // recognition, replies, voice and screen all move together.
+          setSpokenLang(e.lang);
         } else if (e.type === "show_touch_mode") {
           setTouchMode(true);
         } else if (e.type === "send_alert") {
@@ -622,6 +629,7 @@ export function useRuko(profile: Profile) {
       autoAlert: p.autoAlert,
     };
     sessionRef.current = newSession({ ...init, hasFamily: Boolean(p.familyName) });
+    setSpokenLang(p.lang);
     idRef.current = null;
     try {
       const res = await fetch("/api/session", {
@@ -634,6 +642,7 @@ export function useRuko(profile: Profile) {
       const body = (await res.json()) as { sessionId: string; sessionToken: string; session: SessionState };
       idRef.current = { id: body.sessionId, token: body.sessionToken };
       sessionRef.current = body.session;
+      setSpokenLang(body.session.lang);
       setOffline(false);
     } catch {
       setOffline(true);
@@ -811,6 +820,7 @@ export function useRuko(profile: Profile) {
   const changeLanguage = useCallback(
     (lang: Lang) => {
       if (sessionRef.current) sessionRef.current = { ...sessionRef.current, lang };
+      setSpokenLang(lang);
       setShowLanguage(false);
       // Restart listening in the new language.
       stopListening();
@@ -826,7 +836,7 @@ export function useRuko(profile: Profile) {
     caps, phase, call, callStartedAt, activity, callerHears, captions, interim, question, verdict,
     confirmReturn, returnedAfterVerdict, touchMode, showLanguage, nudgeButtons, micState, level, offline,
     alerts, blocked, dialTarget, endChoice, pulse90, dialogState, listenState, listenerKind, callerLine, scriptDone,
-    sessionLang: () => sessionRef.current?.lang ?? profile.lang,
+    sessionLang: () => spokenLang,
     actions: {
       startCall, answer, decline: goHome, callerSays, finishTurn, skipSpeech, callerHangsUp, touchRuko, checkACall, runTurn,
       submitAnswers, disconnect, returnToCall, cancelReturn: () => setConfirmReturn(false), dial, goHome, block,

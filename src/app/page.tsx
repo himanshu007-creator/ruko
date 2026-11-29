@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Ear, Gavel, Lock, PhoneCall, ServerOff, WifiOff } from "lucide-react";
+import { ArrowRight, Gavel, PhoneCall } from "lucide-react";
 import { LANGUAGE_NAMES } from "@/lib/i18n";
 import { LANGS } from "@/lib/types";
 import { LogoMark, Wordmark } from "@/components/brand/Logo";
@@ -24,10 +24,12 @@ function DemoButton({ className = "" }: { className?: string }) {
   );
 }
 
+// Each step carries the words really spoken at that moment. A generic three-card grid says
+// nothing; the actual sentences say what the product is.
 const STEPS = [
-  { icon: "phone", n: "1", title: "Touch", text: "One big red button on every call." },
-  { icon: "mic", n: "2", title: "Speak", text: "The caller is on hold. Tell Ruko what they said." },
-  { icon: "shield", n: "3", title: "Know", text: "A calm verdict from fixed rules. Family is alerted." },
+  { icon: "phone", n: "1", title: "Touch", text: "One red button, on every call.", quote: "रुको", who: "Kamla presses" },
+  { icon: "mic", n: "2", title: "Speak", text: "The caller is on hold and cannot hear.", quote: "Ye CBI wala paise maang raha hai…", who: "Kamla, 68" },
+  { icon: "shield", n: "3", title: "Know", text: "Fixed rules answer. Family is told.", quote: "यह धोखा है। पैसे मत भेजिए।", who: "Ruko" },
 ] as const;
 
 const FACT_CHIPS = ["“CBI se bol raha hoon”", "“paise bhejo”", "“kisi ko mat batana”", "“AnyDesk download karo”", "“phone mat kaatna”"];
@@ -92,22 +94,44 @@ export default function Home() {
         {/* Steps */}
         <section id="how" className="mx-auto max-w-6xl scroll-mt-10 px-5 pb-24">
           <Reveal>
-            <h2 className="text-center font-heading text-[clamp(32px,4.5vw,52px)] font-extrabold tracking-tight">Three seconds. Three steps.</h2>
+            <h2 className="max-w-[20ch] font-heading text-[clamp(32px,4.5vw,52px)] leading-[1.05] font-extrabold tracking-tight">
+              One touch, then just talk.
+            </h2>
+            <p className="mt-3 max-w-[48ch] text-[18px] text-muted-foreground">
+              Nothing to read, nothing to type, no menu to learn. This is the whole product.
+            </p>
           </Reveal>
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
+          <ol className="relative mt-12 grid gap-10 md:grid-cols-3 md:gap-6">
+            {/* The thread that joins the three moments into one conversation. */}
+            <span
+              aria-hidden="true"
+              className="absolute top-7 right-[12%] left-[12%] hidden border-t-2 border-dashed border-coral/25 md:block"
+            />
             {STEPS.map((s, i) => (
               <Reveal key={s.n} delay={i * 0.1}>
-                <article className="group relative h-full overflow-hidden rounded-[32px] bg-white p-7 shadow-[0_20px_60px_-30px_rgb(23_20_42/0.35)] ring-1 ring-black/5 transition hover:-translate-y-1">
-                  <span className="absolute top-4 right-6 font-heading text-[80px] font-extrabold leading-none text-black/[0.04]">{s.n}</span>
-                  <span className="grid size-16 place-items-center rounded-2xl bg-[#fff1ee]">
-                    <GIcon name={s.icon} size={40} color="#E5383F" />
+                <li className="relative flex flex-col items-start">
+                  <span className="grid size-14 place-items-center rounded-2xl bg-cream ring-1 ring-coral/15">
+                    <GIcon name={s.icon} size={34} color="#E5383F" />
                   </span>
-                  <h3 className="mt-5 font-heading text-[26px] font-bold">{s.title}</h3>
-                  <p className="mt-2 text-[17px] leading-relaxed text-muted-foreground">{s.text}</p>
-                </article>
+                  <h3 className="mt-5 flex items-baseline gap-2 font-heading text-[24px] font-bold">
+                    <span className="text-[15px] font-extrabold text-coral tabular-nums">{s.n}</span>
+                    {s.title}
+                  </h3>
+                  <p className="mt-1.5 text-[17px] leading-relaxed text-muted-foreground">{s.text}</p>
+                  <figure className="mt-4">
+                    <blockquote
+                      className={`rounded-2xl px-4 py-3 text-[18px] font-semibold ${
+                        i === 2 ? "rounded-bl-sm bg-ink text-white" : "rounded-bl-sm bg-white ring-1 ring-black/5"
+                      }`}
+                    >
+                      {s.quote}
+                    </blockquote>
+                    <figcaption className="mt-1.5 text-[14px] text-muted-foreground">{s.who}</figcaption>
+                  </figure>
+                </li>
               </Reveal>
             ))}
-          </div>
+          </ol>
         </section>
 
         {/* Stats */}
@@ -192,22 +216,32 @@ export default function Home() {
 
         {/* Privacy & reliability */}
         <section className="mx-auto max-w-6xl px-5 py-24">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { Icon: Ear, title: "Caller can't hear", text: "Ruko listens only while the call is on hold." },
-              { Icon: Lock, title: "Nothing recorded", text: "No audio, no transcripts. Facts only, 30 minutes." },
-              { Icon: WifiOff, title: "Works offline", text: "The same rules run on the phone." },
-              { Icon: ServerOff, title: "Works without keys", text: "Browser voice and keyword rules by default." },
-            ].map(({ Icon, title, text }, i) => (
-              <Reveal key={title} delay={i * 0.08}>
-                <div className="h-full rounded-[28px] bg-white/70 p-6 ring-1 ring-black/5">
-                  <Icon className="size-7 text-[#6E56CF]" aria-hidden="true" />
-                  <p className="mt-4 text-[18px] font-bold">{title}</p>
-                  <p className="mt-1 text-[15px] text-muted-foreground">{text}</p>
+          <Reveal>
+            <h2 className="max-w-[22ch] font-heading text-[clamp(28px,3.6vw,42px)] leading-[1.08] font-extrabold tracking-tight">
+              What Ruko refuses to do.
+            </h2>
+          </Reveal>
+          {/* A plain list, not four floating cards: these are promises, and promises read as lines. */}
+          <dl className="mt-10 grid gap-x-12 gap-y-px sm:grid-cols-2">
+            {([
+              { icon: "mic", title: "Never hears the caller", text: "Ruko listens only while the call is on hold." },
+              { icon: "lock", title: "Never keeps a recording", text: "No audio, no transcript. Facts only, for 30 minutes." },
+              { icon: "globe", title: "Never needs the network", text: "The same rules run on the phone itself." },
+              { icon: "sparkle", title: "Never lets AI decide", text: "The model only listens for facts. Rules give the verdict." },
+            ] as const).map(({ icon, title, text }, i) => (
+              <Reveal key={title} delay={i * 0.06}>
+                <div className="flex items-start gap-4 border-b border-black/8 py-5">
+                  <span className="mt-0.5 grid size-11 shrink-0 place-items-center rounded-xl bg-cream ring-1 ring-coral/15">
+                    <GIcon name={icon} size={26} color="#E5383F" />
+                  </span>
+                  <div className="min-w-0">
+                    <dt className="text-[19px] font-bold">{title}</dt>
+                    <dd className="mt-0.5 text-[16px] leading-relaxed text-muted-foreground">{text}</dd>
+                  </div>
                 </div>
               </Reveal>
             ))}
-          </div>
+          </dl>
         </section>
 
         {/* Final CTA */}
