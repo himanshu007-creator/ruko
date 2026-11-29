@@ -1,5 +1,5 @@
-// Browser speech fallbacks used when no Sarvam key is set:
-// - Web Speech API (Chrome, Edge) for listening, with a 1000 ms end-of-turn pause.
+// Browser speech fallbacks used when the server has no speech keys:
+// - Web Speech API (Chrome, Edge, Safari) for listening, with patient turn-taking.
 // - speechSynthesis for speaking, at pace 0.85.
 
 /* Minimal typing for the Web Speech API, which is not in the TS DOM lib. */
@@ -32,37 +32,26 @@ export function browserCanSpeak(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
-export interface Listener {
-  start(): void;
-  stop(): void;
-  setPaused(p: boolean): void;
-}
-
 /**
- * Continuous recognition. A turn ends after `silenceMs` without new words.
- * Chrome stops recognition by itself from time to time: we restart it while active.
+ * Continuous recognition. Words go to the TurnAssembler, which decides when the elder has
+ * finished (a patient pause, longer after "aur", "ki", "and"...). Chrome stops recognition
+ * by itself from time to time: we restart it while active.
  */
-export function createBrowserListener(
+export function createWebSpeech(
   lang: string,
-  cb: { onInterim: (t: string) => void; onTurn: (t: string) => void; onSpeechStart?: () => void; onError: (e: string) => void },
-  silenceMs = 1000,
-): Listener | null {
+  cb: {
+    onWords: (finalText: string, interim: string) => void;
+    onPause: () => void;
+    onSpeechStart?: () => void;
+    onError: (e: string) => void;
+  },
+): { start(): void; stop(): void; setPaused(p: boolean): void; clear(): void } | null {
   const C = recognitionCtor();
   if (!C) return null;
   let rec: SpeechRecognitionLike | null = null;
   let active = false;
   let paused = false;
   let finalText = "";
-  let interim = "";
-  let timer: ReturnType<typeof setTimeout> | null = null;
-
-  const flush = () => {
-    timer = null;
-    const text = `${finalText} ${interim}`.trim();
-    finalText = "";
-    interim = "";
-    if (text && !paused) cb.onTurn(text);
-  };
 
   const make = () => {
     const r = new C();
@@ -72,15 +61,15 @@ export function createBrowserListener(
     r.onspeechstart = () => cb.onSpeechStart?.();
     r.onresult = (e) => {
       if (paused) return;
-      interim = "";
+      let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
-        if (res.isFinal) finalText += ` ${res[0].transcript}`;
+        if (res.isFinal) finalText = `${finalText} ${res[0].transcript}`.trim();
         else interim += res[0].transcript;
       }
-      cb.onInterim(`${finalText} ${interim}`.trim());
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(flush, silenceMs);
+      cb.onWords(finalText, interim);
+      // Results arrive only while words arrive: the last one marks the start of a pause.
+      cb.onPause();
     };
     r.onerror = (e) => {
       if (e.error === "no-speech" || e.error === "aborted") return;
@@ -111,17 +100,16 @@ export function createBrowserListener(
     },
     stop() {
       active = false;
-      if (timer) clearTimeout(timer);
       rec?.abort();
       rec = null;
     },
     setPaused(p) {
       paused = p;
-      if (p) {
-        if (timer) clearTimeout(timer);
-        finalText = "";
-        interim = "";
-      }
+      if (p) finalText = "";
+    },
+    /** A turn was taken: start the next one empty. */
+    clear() {
+      finalText = "";
     },
   };
 }

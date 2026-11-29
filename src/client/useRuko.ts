@@ -8,9 +8,11 @@ import { extractKeywords } from "@/lib/extract/keywords";
 import { browserLang } from "@/lib/i18n";
 import { PLAYBOOKS } from "@/lib/risk/playbooks";
 import type { Lang, PlaybookId, QuestionId, Risk, RukoEvent, SessionState, Signals, TurnOutput } from "@/lib/types";
-import { browserCanListen, browserSpeak, createBrowserListener, stopBrowserSpeech, type Listener } from "./browserSpeech";
+import { browserSpeak, stopBrowserSpeech } from "./browserSpeech";
+import { startListener, type Listener, type ListenerKind } from "./listener";
 import { DEFAULT_CALL, type CallerLine, type CallSetup } from "./scenarios";
-import { EnergyVad } from "./vad";
+import type { ListenState, TurnPayload } from "./turnAssembler";
+import { encodeWav } from "./vad";
 
 export type Phase = "home" | "incoming" | "in_call" | "hold_message" | "ruko" | "golden" | "ended" | "dialing";
 export type Activity = "idle" | "speaking" | "listening" | "thinking";
@@ -41,9 +43,9 @@ export const DEFAULT_PROFILE: Profile = {
 };
 
 export interface Capabilities {
-  stt: "sarvam" | "browser";
+  stt: "sarvam" | "groq" | "browser";
   tts: "sarvam" | "browser";
-  llm: "llm" | "keywords";
+  llm: "openai-compatible" | "groq" | "keywords";
   telegram: boolean;
   llmModel: string | null;
 }
@@ -68,6 +70,7 @@ interface ApiResult {
   question: QuestionId | null;
   session: SessionState;
   transcript: string | null;
+  sessionToken?: string;
 }
 
 const QUEUE_KEY = "ruko.alertQueue";
@@ -101,12 +104,20 @@ export function useRuko(profile: Profile) {
   const [endChoice, setEndChoice] = useState<ElderChoice | null>(null);
   const [pulse90, setPulse90] = useState(false);
   const [dialogState, setDialogState] = useState<SessionState["state"]>("LISTEN");
+  const [listenState, setListenState] = useState<{ state: ListenState; waitMs: number; at: number }>({ state: "idle", waitMs: 0, at: 0 });
+  const [listenerKind, setListenerKind] = useState<ListenerKind | null>(null);
+  const [callerLine, setCallerLine] = useState<CallerLine | null>(null);
+  const [scriptDone, setScriptDone] = useState(false);
 
   // Mutable refs: async flows must read the latest values, not stale closures.
   const sessionRef = useRef<SessionState | null>(null);
   const idRef = useRef<{ id: string; token: string } | null>(null);
   const listenerRef = useRef<Listener | null>(null);
-  const vadRef = useRef<EnergyVad | null>(null);
+  const listenStartRef = useRef<Promise<void> | null>(null);
+  const scriptRef = useRef<CallerLine[]>([]);
+  const scriptRunRef = useRef(0);
+  const speakDoneRef = useRef<(() => void) | null>(null);
+  const wakeLockRef = useRef<{ release(): Promise<void> } | null>(null);
   const capsRef = useRef<Capabilities | null>(null);
   const profileRef = useRef(profile);
   const callRef = useRef(call);
@@ -160,6 +171,8 @@ export function useRuko(profile: Profile) {
     stopBrowserSpeech();
     audioRef.current?.pause();
     audioRef.current = null;
+    speakDoneRef.current?.();
+    speakDoneRef.current = null;
   }, []);
 
   const speak = useCallback(async (text: string, lang?: Lang) => {
@@ -173,7 +186,6 @@ export function useRuko(profile: Profile) {
       return;
     }
     listenerRef.current?.setPaused(true);
-    vadRef.current?.setPaused(true);
     setActivity("speaking");
     try {
       if (capsRef.current?.tts === "sarvam") {
@@ -187,6 +199,7 @@ export function useRuko(profile: Profile) {
           const audio = new Audio(url);
           audioRef.current = audio;
           await new Promise<void>((resolve) => {
+            speakDoneRef.current = resolve;
             audio.onended = () => resolve();
             audio.onerror = () => resolve();
             audio.play().catch(() => resolve());
@@ -199,8 +212,8 @@ export function useRuko(profile: Profile) {
     } catch {
       /* TTS fails: the caption is already on screen */
     } finally {
+      speakDoneRef.current = null;
       listenerRef.current?.setPaused(false);
-      vadRef.current?.setPaused(false);
     }
   }, []);
 
@@ -215,11 +228,12 @@ export function useRuko(profile: Profile) {
     clearSilence();
     listenerRef.current?.stop();
     listenerRef.current = null;
-    vadRef.current?.stop();
-    vadRef.current = null;
+    listenStartRef.current = null;
+    setListenerKind(null);
     setMicState((m) => (m === "unavailable" ? m : "off"));
     setLevel(0);
     setInterim("");
+    setListenState({ state: "idle", waitMs: 0, at: Date.now() });
   }, [clearSilence]);
 
   // Forward declaration through a ref, because turns and listening call each other.
@@ -234,49 +248,42 @@ export function useRuko(profile: Profile) {
     silenceTimers.current.push(setTimeout(() => setNudgeButtons(true), 20_000));
   }, [clearSilence]);
 
+  const onTurn = useCallback((turn: TurnPayload) => {
+    if (turn.audio) void audioTurnRef.current(encodeWav(turn.audio));
+    else if (turn.text) void turnRef.current(turn.text);
+  }, []);
+
   const startListening = useCallback(async () => {
-    if (listenerRef.current || vadRef.current) return;
+    if (listenerRef.current) return;
+    if (listenStartRef.current) return listenStartRef.current;
     const lang = sessionRef.current?.lang ?? profileRef.current.lang;
-    try {
-      if (capsRef.current?.stt === "sarvam") {
-        const vad = new EnergyVad({
-          onSegment: (wav) => void audioTurnRef.current(wav),
-          onLevel: (l) => setLevel(l),
-          onSpeechStart: () => clearSilence(),
-          onNoise: () => addCaption("ruko", t("NOISE", lang)),
-        });
-        await vad.start();
-        vadRef.current = vad;
-        setMicState("on");
-      } else if (browserCanListen()) {
-        const l = createBrowserListener(browserLang(lang), {
-          onInterim: (text) => {
-            setInterim(text);
-            clearSilence();
-          },
-          onTurn: (text) => {
-            setInterim("");
-            void turnRef.current(text);
-          },
-          onSpeechStart: () => clearSilence(),
-          onError: (e) => {
-            if (e === "not-allowed" || e === "service-not-allowed" || e === "audio-capture") {
-              setMicState("unavailable");
-              listenerRef.current = null;
-            }
-          },
-        });
-        l?.start();
-        listenerRef.current = l;
-        setMicState(l ? "on" : "unavailable");
-      } else {
-        setMicState("unavailable");
-      }
-    } catch {
-      setMicState("unavailable");
-    }
-    armSilence();
-  }, [addCaption, armSilence, clearSilence]);
+    const audio = capsRef.current?.stt === "sarvam" || capsRef.current?.stt === "groq";
+    const run = (async () => {
+      const l = await startListener(audio, browserLang(lang), {
+        onTurn,
+        onState: (state, waitMs) => {
+          setListenState({ state, waitMs, at: Date.now() });
+          if (state !== "idle") clearSilence();
+        },
+        onLevel: (v) => setLevel(v),
+        onInterim: (text) => setInterim(text),
+        onNoise: () => addCaption("ruko", t("NOISE", lang)),
+        onError: (kind) => {
+          if (kind === "denied" || kind === "unavailable") setMicState("unavailable");
+        },
+      }).catch(() => null);
+      listenerRef.current = l;
+      setListenerKind(l?.kind ?? null);
+      setMicState(l ? "on" : "unavailable");
+      armSilence();
+    })();
+    listenStartRef.current = run;
+    await run;
+    listenStartRef.current = null;
+  }, [addCaption, armSilence, clearSilence, onTurn]);
+
+  /** "Done / बस": the elder has finished; answer now instead of waiting. */
+  const finishTurn = useCallback(() => listenerRef.current?.finishNow(), []);
 
   // ---------------- server calls with offline fallback ----------------
 
@@ -298,7 +305,10 @@ export function useRuko(profile: Profile) {
         });
         if (!res.ok) throw new Error(String(res.status));
         setOffline(false);
-        return (await res.json()) as ApiResult;
+        const data = (await res.json()) as ApiResult;
+        // Sessions are sealed into the token: keep the newest one.
+        if (data.sessionToken && idRef.current?.id === ids.id) idRef.current = { id: ids.id, token: data.sessionToken };
+        return data;
       } catch {
         // No internet or server error: run the same rules in the browser.
         setOffline(true);
@@ -351,7 +361,8 @@ export function useRuko(profile: Profile) {
           headers: { "content-type": "application/json", authorization: `Bearer ${idRef.current.token}` },
           body: JSON.stringify(payload),
         });
-        const body = (await res.json()) as { sent: boolean; reason?: string };
+        const body = (await res.json()) as { sent: boolean; reason?: string; sessionToken?: string };
+        if (body.sessionToken && idRef.current) idRef.current = { ...idRef.current, token: body.sessionToken };
         const status: AlertMessage["status"] = body.sent ? "sent" : body.reason === "key_not_set" ? "key_not_set" : body.reason === "limit" ? "limit" : "failed";
         setStatus(status);
         return status;
@@ -390,7 +401,7 @@ export function useRuko(profile: Profile) {
       const family = profileRef.current.familyName || "family";
       const status = await postAlert("alert", moneySent, "on_hold");
       if (status === "sent") addCaption("ruko", t("ALERT_SENT", lang, { family }));
-      else if (status === "key_not_set") addCaption("system", "Telegram key not set: the family alert is shown as a preview on the right.");
+      else if (status === "key_not_set") addCaption("system", `Telegram key not set: the alert to ${family} is shown as a preview.`);
       else if (status === "queued") addCaption("system", "No internet: the alert will be sent when the internet returns.");
       else if (status === "failed") {
         addCaption("ruko", t("ALERT_FAILED", lang, { family }));
@@ -411,6 +422,8 @@ export function useRuko(profile: Profile) {
   // ---------------- call actions ----------------
 
   const teardown = useCallback(() => {
+    scriptRunRef.current += 1;
+    setCallerLine(null);
     stopListening();
     stopSpeaking();
     setActivity("idle");
@@ -644,6 +657,9 @@ export function useRuko(profile: Profile) {
 
   /** The elder touches RUKO: hold message to the caller, hold, greeting, listen. */
   const touchRuko = useCallback(async () => {
+    scriptRunRef.current += 1;
+    setCallerLine(null);
+    stopBrowserSpeech();
     // A second touch in the same call continues the same session: Ruko keeps what it learned.
     const resume = sessionRef.current !== null && sessionCallRef.current !== null && sessionCallRef.current === callStartedRef.current;
     if (resume) {
@@ -692,13 +708,39 @@ export function useRuko(profile: Profile) {
 
   // ---------------- the simulated caller ----------------
 
-  const startCall = useCallback((setup: CallSetup) => {
+  const startCall = useCallback((setup: CallSetup, script: CallerLine[] = []) => {
     setCall(setup);
     callRef.current = setup;
+    scriptRef.current = script;
+    setScriptDone(false);
     setCaptions([]);
     setAlerts([]);
     setPhase("incoming");
+    vibrate([600, 400, 600, 400, 600]);
   }, []);
+
+  const callerSays = useCallback(
+    async (line: CallerLine) => {
+      if (phaseRef.current !== "in_call") return;
+      addCaption("caller", line.text);
+      setCallerLine(line);
+      await browserSpeak(line.text, line.lang, { rate: 1.05, pitch: 0.7, prefer: "male" });
+      setCallerLine((cur) => (cur?.id === line.id ? null : cur));
+    },
+    [addCaption],
+  );
+
+  /** The scripted scammer: speaks each line in turn while the call is live. */
+  const playScript = useCallback(async () => {
+    const run = ++scriptRunRef.current;
+    await new Promise((r) => setTimeout(r, 900));
+    for (const line of scriptRef.current) {
+      if (run !== scriptRunRef.current || phaseRef.current !== "in_call") return;
+      await callerSays(line);
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    if (run === scriptRunRef.current) setScriptDone(true);
+  }, [callerSays]);
 
   const answer = useCallback(() => {
     const now = Date.now();
@@ -707,16 +749,20 @@ export function useRuko(profile: Profile) {
     setCallerHears("elder");
     setPulse90(false);
     setPhase("in_call");
-  }, []);
+    phaseRef.current = "in_call";
+    vibrate(0);
+    // iOS only lets a page speak after a tap: "unlock" speech inside this tap.
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(" "));
+    }
+    // Keep the screen on during the call, like a real phone.
+    const wl = (navigator as Navigator & { wakeLock?: { request(t: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock;
+    wl?.request("screen").then((l) => (wakeLockRef.current = l)).catch(() => undefined);
+    if (scriptRef.current.length) void playScript();
+  }, [playScript]);
 
-  const callerSays = useCallback(
-    async (line: CallerLine) => {
-      if (phaseRef.current !== "in_call") return;
-      addCaption("caller", line.text);
-      await browserSpeak(line.text, line.lang, { rate: 1.05, pitch: 0.7, prefer: "male" });
-    },
-    [addCaption],
-  );
+  /** Tap the orb while Ruko talks: skip to listening. */
+  const skipSpeech = useCallback(() => stopSpeaking(), [stopSpeaking]);
 
   const callerHangsUp = useCallback(async () => {
     setCallerHears("nothing");
@@ -734,6 +780,8 @@ export function useRuko(profile: Profile) {
 
   const goHome = useCallback(() => {
     teardown();
+    void wakeLockRef.current?.release().catch(() => undefined);
+    wakeLockRef.current = null;
     setCallerHears("nothing");
     setCallStartedAt(null);
     callStartedRef.current = null;
@@ -777,10 +825,10 @@ export function useRuko(profile: Profile) {
   return {
     caps, phase, call, callStartedAt, activity, callerHears, captions, interim, question, verdict,
     confirmReturn, returnedAfterVerdict, touchMode, showLanguage, nudgeButtons, micState, level, offline,
-    alerts, blocked, dialTarget, endChoice, pulse90, dialogState,
+    alerts, blocked, dialTarget, endChoice, pulse90, dialogState, listenState, listenerKind, callerLine, scriptDone,
     sessionLang: () => sessionRef.current?.lang ?? profile.lang,
     actions: {
-      startCall, answer, decline: goHome, callerSays, callerHangsUp, touchRuko, checkACall, runTurn,
+      startCall, answer, decline: goHome, callerSays, finishTurn, skipSpeech, callerHangsUp, touchRuko, checkACall, runTurn,
       submitAnswers, disconnect, returnToCall, cancelReturn: () => setConfirmReturn(false), dial, goHome, block,
       setTouchMode, changeLanguage, setCall, playbookFact: (id: PlaybookId) => PLAYBOOKS[id].fact,
     },

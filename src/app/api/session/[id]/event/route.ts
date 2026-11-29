@@ -16,5 +16,5 @@ export async function POST(request: Request, ctx: RouteContext<"/api/session/[id
   if (!parsed.success) return Response.json({ error: "bad_request" }, { status: 400 });
   const { event } = parsed.data;
   const out = event === "silence" ? handleSilence(entry.state) : handleCallEvent(entry.state, event);
-  return respond(id, out);
+  return respond(entry, out);
 }

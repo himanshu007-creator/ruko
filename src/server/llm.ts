@@ -71,9 +71,18 @@ const QUESTION_TEXT: Record<QuestionId, string> = {
 
 let client: OpenAI | null = null;
 function llm(): OpenAI | null {
-  if (!config.llmKey) return null;
-  client ??= new OpenAI({ apiKey: config.llmKey, baseURL: config.llmBaseUrl, timeout: 8000, maxRetries: 0 });
+  if (!config.llm) return null;
+  client ??= new OpenAI({ apiKey: config.llm.key, baseURL: config.llm.baseUrl, timeout: 8000, maxRetries: 0 });
   return client;
+}
+
+/** Groq's gpt-oss models reason before answering: keep it short, and leave room for the JSON. */
+function modelParams(maxTokens: number) {
+  const p = config.llm!;
+  if (p.kind === "groq") {
+    return { model: p.model, temperature: 0, max_completion_tokens: maxTokens * 3, reasoning_effort: "low" as const };
+  }
+  return { model: p.model, temperature: 0, max_tokens: maxTokens };
 }
 
 export async function extract(
@@ -88,9 +97,7 @@ export async function extract(
 
   try {
     const res = await c.chat.completions.create({
-      model: config.llmModel,
-      temperature: 0,
-      max_tokens: 400,
+      ...modelParams(400),
       response_format: zodResponseFormat(ExtractionSchema, "ruko_signals"),
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
@@ -141,9 +148,7 @@ export async function translateReply(text: string, lang: Lang): Promise<string> 
   if (!c) return text;
   try {
     const res = await c.chat.completions.create({
-      model: config.llmModel,
-      temperature: 0,
-      max_tokens: 300,
+      ...modelParams(300),
       messages: [
         {
           role: "system",

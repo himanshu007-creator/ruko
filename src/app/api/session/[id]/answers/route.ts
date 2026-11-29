@@ -26,5 +26,5 @@ export async function POST(request: Request, ctx: RouteContext<"/api/session/[id
   if (!entry) return unauthorized();
   const parsed = Answers.safeParse(await request.json().catch(() => ({})));
   if (!parsed.success) return Response.json({ error: "bad_request" }, { status: 400 });
-  return respond(id, handleAnswers(entry.state, parsed.data.answers));
+  return respond(entry, handleAnswers(entry.state, parsed.data.answers));
 }

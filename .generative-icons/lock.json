@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "libraryVersion": "0.1.1",
+  "generator": "generative-icons@0.1.2",
+  "icons": {
+    "shield": {
+      "version": "0.1.1",
+      "sha256": "ea70b8f09b2bfa1a5747fd7f8b552bcb872b0791e18f6520755b3a7cb28a07c7",
+      "source": "src/generative-icons/shield.mjs",
+      "asset": "public/generative-icons/shield.lottie"
+    },
+    "phone": {
+      "version": "0.1.1",
+      "sha256": "d5daff8044bae734653c6798df04e124fd637de8f28639ff9ed548136aaaa545",
+      "source": "src/generative-icons/phone.mjs",
+      "asset": "public/generative-icons/phone.lottie"
+    },
+    "mic-access": {
+      "version": "0.1.1",
+      "sha256": "7dcb5245eec678b1a6f093310ab5e1071df55662ab90900a77a1d834ffb31944",
+      "source": "src/generative-icons/mic-access.mjs",
+      "asset": "public/generative-icons/mic-access.lottie"
+    },
+    "bell": {
+      "version": "0.1.1",
+      "sha256": "f6ae464f2361796f56304d8d9eca8898de93f8600de3418b0e026c42580e0d4a",
+      "source": "src/generative-icons/bell.mjs",
+      "asset": "public/generative-icons/bell.lottie"
+    },
+    "heart": {
+      "version": "0.1.1",
+      "sha256": "bc042c12c7eee542bc34925c132e3ce46c298c2ac6a7387b714d50afcde1345a",
+      "source": "src/generative-icons/heart.mjs",
+      "asset": "public/generative-icons/heart.lottie"
+    },
+    "users": {
+      "version": "0.1.1",
+      "sha256": "403a8d2308cca3355c0bf2085a37626f900ef27a185be801c0db3f11ec9eafd7",
+      "source": "src/generative-icons/users.mjs",
+      "asset": "public/generative-icons/users.lottie"
+    },
+    "lock": {
+      "version": "0.1.1",
+      "sha256": "815b9642ce2e8d5d94718c1bf5a83b298d5fb549caef188dfb1201500c014432",
+      "source": "src/generative-icons/lock.mjs",
+      "asset": "public/generative-icons/lock.lottie"
+    },
+    "globe": {
+      "version": "0.1.1",
+      "sha256": "6fa28407ac7c7b087a0d8fec6ede74052387c6d8ace4609047c3030c609e5826",
+      "source": "src/generative-icons/globe.mjs",
+      "asset": "public/generative-icons/globe.lottie"
+    },
+    "sparkle": {
+      "version": "0.1.1",
+      "sha256": "e735b47c4bf665453a2855a6b16d513bed15f4056f89d1dde24aeab9eb5b6c6f",
+      "source": "src/generative-icons/sparkle.mjs",
+      "asset": "public/generative-icons/sparkle.lottie"
+    }
+  },
+  "files": {
+    ".claude/skills/generative-icons/SKILL.md": "14e95967a75c1daf9d7fbab0e7e81494c76a99abb8c77d11dcc325eed9a844a8",
+    ".claude/skills/generative-icons/references/authoring-v2.md": "06c8acf716eed7d8885f78af4c48370f3fc019ce78be3a19f57ea3bfc30049d9",
+    ".claude/skills/generative-icons/references/authoring.md": "e0b0e5dbf0499ec2d2d732154dbf2e41bd433dbe2ef4eda7e06393952abbb623",
+    ".claude/skills/generative-icons/references/craft.md": "df6c17776c883433288cbe6f30796ae23868da0c786f0d2847c996cf7ca79962",
+    ".claude/skills/generative-icons/references/design-principles.md": "aef5998fdc7a8bab0ae4824de8fc40697ccd9a07bc23e27da42f2f2f2543c1d5",
+    ".claude/skills/generative-icons/references/motion-principles.md": "67f22feda7d1345ff35228adb669bf096db99cdad97c873f8de3f79f72a28cf7",
+    ".claude/skills/generative-icons/references/motion-system.md": "579e532ccb3bfaf8a648305bf13e52f9bc4dc20c7e8566a8af789e590aff5f61",
+    ".claude/skills/generative-icons/references/polish-review.md": "e000d9f0c2b81966096b38d45e8b62182f5ff372f84e9b7889a7cc20b05f37b3",
+    ".claude/skills/generative-icons/references/review.md": "3e66d0d2cc5a5266e24dd7de1111fccd57f7e002626b0519aa8863dec3e8c8bf",
+    ".claude/skills/generative-icons/references/runtime.md": "dbaf7d60fb8b6868b2224e6e0e278bf8d8ffcca4f43d81df98033168b7025223",
+    ".agents/skills/generative-icons/SKILL.md": "14e95967a75c1daf9d7fbab0e7e81494c76a99abb8c77d11dcc325eed9a844a8",
+    ".agents/skills/generative-icons/references/authoring-v2.md": "06c8acf716eed7d8885f78af4c48370f3fc019ce78be3a19f57ea3bfc30049d9",
+    ".agents/skills/generative-icons/references/authoring.md": "e0b0e5dbf0499ec2d2d732154dbf2e41bd433dbe2ef4eda7e06393952abbb623",
+    ".agents/skills/generative-icons/references/craft.md": "df6c17776c883433288cbe6f30796ae23868da0c786f0d2847c996cf7ca79962",
+    ".agents/skills/generative-icons/references/design-principles.md": "aef5998fdc7a8bab0ae4824de8fc40697ccd9a07bc23e27da42f2f2f2543c1d5",
+    ".agents/skills/generative-icons/references/motion-principles.md": "67f22feda7d1345ff35228adb669bf096db99cdad97c873f8de3f79f72a28cf7",
+    ".agents/skills/generative-icons/references/motion-system.md": "579e532ccb3bfaf8a648305bf13e52f9bc4dc20c7e8566a8af789e590aff5f61",
+    ".agents/skills/generative-icons/references/polish-review.md": "e000d9f0c2b81966096b38d45e8b62182f5ff372f84e9b7889a7cc20b05f37b3",
+    ".agents/skills/generative-icons/references/review.md": "3e66d0d2cc5a5266e24dd7de1111fccd57f7e002626b0519aa8863dec3e8c8bf",
+    ".agents/skills/generative-icons/references/runtime.md": "dbaf7d60fb8b6868b2224e6e0e278bf8d8ffcca4f43d81df98033168b7025223",
+    "generative-icons/library/ai-authoring.mjs": "4a0617c0e8bc443c01edfcba87bdf4c399e80ced0376912777cc8476b1d2c664",
+    "generative-icons/library/direction.mjs": "2f32403dcf96eba37de9f32d2ae4328aaa94b3bccabbad5066cd851cf052de07",
+    "generative-icons/library/drawing.mjs": "15a80b73dd5bccdd3735e6d01b76f1d88fee5b6a4c0a9ee130bf4b6e9b8e5e93",
+    "generative-icons/library/family-contract.json": "9af3f28a6506bd0036721b0351bb60cf682fe1a09a74a7814c30df2cc7aa1a9b",
+    ".generative-icons/.gitignore": "3703e2882690c9d5de88ea6c694fa9f8a44f65313a39ff1cc686a9f4988c6dfc",
+    "src/generative-icons/settings.mjs": "e9b86c2a52b01eae583afc9db8141293d7ce4945fc518f9f8cd2c493df897ac6",
+    "src/generative-icons/settings.d.mts": "76d606dfd6a56c4abef4988d72253cef095e7d39f8152db5ab227d74fab3c937",
+    "public/generative-icons/shield.lottie": "ea70b8f09b2bfa1a5747fd7f8b552bcb872b0791e18f6520755b3a7cb28a07c7",
+    "src/generative-icons/shield.mjs": "4488698c11926e35b08cf9712f47cf0fefba5c2e6d56ee99298db38b89249d06",
+    "src/generative-icons/shield.d.mts": "96b48dc9b307dcb964061ce36bd10811af76a7963f54504db20543a9cc2bb38e",
+    "public/generative-icons/phone.lottie": "d5daff8044bae734653c6798df04e124fd637de8f28639ff9ed548136aaaa545",
+    "src/generative-icons/phone.mjs": "3e4be42c816eeb97140a4e69ee64075e46b6d4950e42bc4c7c117918ac5150fc",
+    "src/generative-icons/phone.d.mts": "96b48dc9b307dcb964061ce36bd10811af76a7963f54504db20543a9cc2bb38e",
+    "public/generative-icons/mic-access.lottie": "7dcb5245eec678b1a6f093310ab5e1071df55662ab90900a77a1d834ffb31944",
+    "src/generative-icons/mic-access.mjs": "eb0265d4a043f91e4db0af799d283286b6e607dc42a05c26f8afac75ca6aae66",
+    "src/generative-icons/mic-access.d.mts": "96b48dc9b307dcb964061ce36bd10811af76a7963f54504db20543a9cc2bb38e",
+    "public/generative-icons/bell.lottie": "f6ae464f2361796f56304d8d9eca8898de93f8600de3418b0e026c42580e0d4a",
+    "src/generative-icons/bell.mjs": "aa63b95d569d6cc8532276d5e0dd31f1df68129f63be42933ea613bc39f17f64",
+    "src/generative-icons/bell.d.mts": "96b48dc9b307dcb964061ce36bd10811af76a7963f54504db20543a9cc2bb38e",
+    "public/generative-icons/heart.lottie": "bc042c12c7eee542bc34925c132e3ce46c298c2ac6a7387b714d50afcde1345a",
+    "src/generative-icons/heart.mjs": "2721b49bb65391fca0bd94d0edd86da9ce6697dc2ea4dba329a3081efde610ea",
+    "src/generative-icons/heart.d.mts": "96b48dc9b307dcb964061ce36bd10811af76a7963f54504db20543a9cc2bb38e",
+    "public/generative-icons/users.lottie": "403a8d2308cca3355c0bf2085a37626f900ef27a185be801c0db3f11ec9eafd7",
+    "src/generative-icons/users.mjs": "09e815f4265360f6b83e2b54ecd6ede327261c422d012acadd98eced80ed85ff",
+    "src/generative-icons/users.d.mts": "96b48dc9b307dcb964061ce36bd10811af76a7963f54504db20543a9cc2bb38e",
+    "public/generative-icons/lock.lottie": "815b9642ce2e8d5d94718c1bf5a83b298d5fb549caef188dfb1201500c014432",
+    "src/generative-icons/lock.mjs": "20bf23541ecfe4f995ac14c207e9ca78563ae17af5a0c94484cf48f17f4ded9d",
+    "src/generative-icons/lock.d.mts": "96b48dc9b307dcb964061ce36bd10811af76a7963f54504db20543a9cc2bb38e",
+    "public/generative-icons/globe.lottie": "6fa28407ac7c7b087a0d8fec6ede74052387c6d8ace4609047c3030c609e5826",
+    "src/generative-icons/globe.mjs": "1f8a29aaa68a795b9327efc6398fc6dce7a0175779df5ffafab84075f0fabd0e",
+    "src/generative-icons/globe.d.mts": "96b48dc9b307dcb964061ce36bd10811af76a7963f54504db20543a9cc2bb38e",
+    "public/generative-icons/sparkle.lottie": "e735b47c4bf665453a2855a6b16d513bed15f4056f89d1dde24aeab9eb5b6c6f",
+    "src/generative-icons/sparkle.mjs": "6c85c05ed2a22278da812b703bf5303320e3cf440801891154e951ac37df4ad7",
+    "src/generative-icons/sparkle.d.mts": "96b48dc9b307dcb964061ce36bd10811af76a7963f54504db20543a9cc2bb38e"
+  }
+}

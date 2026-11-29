@@ -1,68 +1,43 @@
 import "server-only";
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import type { SessionState } from "@/lib/types";
 import { config } from "./config";
+import { seal, unseal } from "./seal";
 
-// In-memory session store. Transcripts and audio are never stored: only the extracted facts
-// live here, for 30 minutes.
+// Stateless sessions. The whole session (extracted facts only: no audio, no transcript) is
+// sealed into the bearer token with AES-256-GCM. Every response returns a fresh token.
+// This works the same in one Docker container and across Vercel function instances.
 
 const TTL_MS = 30 * 60 * 1000;
+export const MAX_ALERTS = 3;
 
-interface Entry {
+export interface Entry {
+  id: string;
   state: SessionState;
-  updatedAt: number;
   alerts: number;
+  exp: number;
 }
 
-const store = new Map<string, Entry>();
-
-export function tokenFor(id: string): string {
-  return createHmac("sha256", config.tokenSecret).update(id).digest("base64url");
+export function sealSession(e: Omit<Entry, "exp">): string {
+  return seal({ ...e, exp: Date.now() + TTL_MS }, config.sessionKey);
 }
 
 export function createSession(state: SessionState): { sessionId: string; sessionToken: string } {
-  sweep();
   const sessionId = randomUUID();
-  store.set(sessionId, { state, updatedAt: Date.now(), alerts: 0 });
-  return { sessionId, sessionToken: tokenFor(sessionId) };
+  return { sessionId, sessionToken: sealSession({ id: sessionId, state, alerts: 0 }) };
 }
 
 /** Check the bearer token and return the session, or null. */
 export function getSession(id: string, request: Request): Entry | null {
   const auth = request.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  const expected = tokenFor(id);
-  if (token.length !== expected.length || !timingSafeEqual(Buffer.from(token), Buffer.from(expected))) return null;
-  const entry = store.get(id);
-  if (!entry || Date.now() - entry.updatedAt > TTL_MS) {
-    store.delete(id);
-    return null;
-  }
-  return entry;
+  if (!token || token.length > 16_000) return null;
+  const e = unseal<Entry>(token, config.sessionKey);
+  if (!e || e.id !== id || typeof e.exp !== "number" || Date.now() > e.exp || !e.state) return null;
+  return e;
 }
 
-export function saveSession(id: string, state: SessionState) {
-  const entry = store.get(id);
-  if (entry) {
-    entry.state = state;
-    entry.updatedAt = Date.now();
-  }
-}
-
-/** A maximum of 3 alerts for each session. */
-export function takeAlertSlot(id: string): boolean {
-  const entry = store.get(id);
-  if (!entry || entry.alerts >= 3) return false;
-  entry.alerts += 1;
-  return true;
-}
-
-function sweep() {
-  const now = Date.now();
-  for (const [id, e] of store) if (now - e.updatedAt > TTL_MS) store.delete(id);
-}
-
-/** Simple fixed-window rate limit per key (IP + route). */
+/** Simple fixed-window rate limit per key (IP + route). Best effort per instance. */
 const hits = new Map<string, { n: number; reset: number }>();
 export function rateLimited(request: Request, route: string, perMinute: number): boolean {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -70,6 +45,7 @@ export function rateLimited(request: Request, route: string, perMinute: number):
   const now = Date.now();
   const h = hits.get(key);
   if (!h || now > h.reset) {
+    if (hits.size > 5000) hits.clear();
     hits.set(key, { n: 1, reset: now + 60_000 });
     return false;
   }

@@ -84,3 +84,6 @@ export const DEFAULT_CALL: CallSetup = {
 };
 
 export const COURIER_CALL: CallSetup = { ...DEFAULT_CALL, callerNumber: "+91 80XXX XXX07" };
+
+/** The one-tap demo: a fake CBI officer escalates in four lines. */
+export const SCAM_SCRIPT: CallerLine[] = ["cbi", "arrest", "secret", "money"].map((id) => SCAM_LINES.find((l) => l.id === id)!);

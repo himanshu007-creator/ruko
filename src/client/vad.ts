@@ -1,10 +1,10 @@
 // A small energy-based voice activity detector on the Web Audio API.
-// Same turn values as Plan.MD: 1000 ms silence ends a turn, 250 ms minimum speech,
-// 500 ms pre-roll, 25 s maximum segment. Output: 16 kHz mono 16-bit WAV.
-// Used only when the server has a Sarvam key (otherwise Web Speech does the listening).
+// The fallback when auricle (the WASM VAD) cannot start on this browser.
+// 250 ms minimum speech, 500 ms pre-roll, 25 s maximum segment. It emits short segments
+// (16 kHz mono samples); the TurnAssembler joins them and decides when the turn ends.
 
 export interface VadOptions {
-  onSegment: (wav: Blob) => void;
+  onAudio: (samples16k: Float32Array, ms: number) => void;
   onLevel?: (level: number, speaking: boolean) => void;
   onSpeechStart?: () => void;
   onNoise?: () => void;
@@ -123,17 +123,18 @@ export class EnergyVad {
     this.segment.push(f);
     this.segmentMs += FRAME_MS;
     this.silenceMs = isSpeech ? 0 : this.silenceMs + FRAME_MS;
-    if (this.silenceMs >= (this.opts.silenceMs ?? 1000) || this.segmentMs >= MAX_SEGMENT_MS) {
-      const wav = encodeWav(this.segment, this.ctx!.sampleRate);
+    if (this.silenceMs >= (this.opts.silenceMs ?? 700) || this.segmentMs >= MAX_SEGMENT_MS) {
+      const samples = toMono16k(this.segment, this.ctx!.sampleRate);
+      const ms = this.segmentMs;
       this.reset();
       this.preroll = [];
-      this.opts.onSegment(wav);
+      this.opts.onAudio(samples, ms);
     }
   }
 }
 
-/** Downsample to 16 kHz and encode as 16-bit PCM WAV. */
-export function encodeWav(frames: Float32Array[], inRate: number): Blob {
+/** Join frames and downsample to 16 kHz (averaging each window: a simple low-pass). */
+export function toMono16k(frames: Float32Array[], inRate: number): Float32Array {
   const total = frames.reduce((n, f) => n + f.length, 0);
   const all = new Float32Array(total);
   let o = 0;
@@ -142,15 +143,24 @@ export function encodeWav(frames: Float32Array[], inRate: number): Blob {
     o += f.length;
   }
   const ratio = inRate / TARGET_RATE;
+  if (ratio === 1) return all;
   const outLen = Math.floor(all.length / ratio);
-  const pcm = new Int16Array(outLen);
+  const out = new Float32Array(outLen);
   for (let i = 0; i < outLen; i++) {
-    // Average the source samples in this window (simple low-pass before decimation).
     const start = Math.floor(i * ratio);
     const end = Math.min(all.length, Math.floor((i + 1) * ratio));
     let s = 0;
     for (let j = start; j < end; j++) s += all[j];
-    const v = Math.max(-1, Math.min(1, s / Math.max(1, end - start)));
+    out[i] = s / Math.max(1, end - start);
+  }
+  return out;
+}
+
+/** Encode 16 kHz mono samples as a 16-bit PCM WAV file. */
+export function encodeWav(samples: Float32Array): Blob {
+  const pcm = new Int16Array(samples.length);
+  for (let i = 0; i < samples.length; i++) {
+    const v = Math.max(-1, Math.min(1, samples[i]));
     pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
   }
   const buf = new ArrayBuffer(44 + pcm.byteLength);

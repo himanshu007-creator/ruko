@@ -1,20 +1,20 @@
 import "server-only";
 import type { TurnOutput } from "@/lib/types";
 import { translateReply } from "./llm";
-import { hashId, saveSession } from "./sessions";
+import { hashId, sealSession, type Entry } from "./sessions";
 
-/** Save the new state, translate the reply for Tier 2 languages, log one line (no text). */
+/** Seal the new state, translate the reply for Tier 2 languages, log one line (no text). */
 export async function respond(
-  id: string,
+  entry: Entry,
   out: TurnOutput,
-  extra: { transcript?: string; sttMs?: number; llmMs?: number } = {},
+  extra: { transcript?: string; sttMs?: number; llmMs?: number; stt?: string } = {},
 ) {
-  saveSession(id, out.state);
+  const sessionToken = sealSession({ id: entry.id, state: out.state, alerts: entry.alerts });
   const reply = await translateReply(out.reply, out.state.lang);
   console.log(
     JSON.stringify({
       ruko: "turn",
-      session: hashId(id),
+      session: hashId(entry.id),
       mode: out.state.mode,
       lang: out.state.lang,
       turn: out.state.turns,
@@ -22,6 +22,7 @@ export async function respond(
       risk: out.state.result?.risk ?? null,
       playbook: out.state.result?.playbook ?? null,
       extractor: out.extractor,
+      stt: extra.stt ?? null,
       sttMs: extra.sttMs ?? null,
       llmMs: extra.llmMs ?? null,
     }),
@@ -33,6 +34,7 @@ export async function respond(
     question: out.question,
     extractor: out.extractor,
     session: out.state,
+    sessionToken,
   });
 }
 

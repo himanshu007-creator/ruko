@@ -1,114 +1,222 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-/* Ruko design tokens (Plan.MD 4.2). Every text/background pair is 7:1 or more.
+@custom-variant dark (&:is(.dark *));
+
+/* Ruko v2 design tokens.
+   Landing: warm cream and ink, Ruko coral, calm lilac. Phone: deep indigo night.
    Never green: green means "safe", and Ruko never says "safe". */
 :root {
-  --background: #ffffff;
-  --surface: #f2f4f7;
-  --foreground: #111111;
-  --muted: #3b4555;
-  --primary: #b42318;
+  --background: #fbf6ef;
+  --foreground: #17142a;
+  --card: #ffffff;
+  --card-foreground: #17142a;
+  --popover: #ffffff;
+  --popover-foreground: #17142a;
+  --primary: #e5383f;
+  --primary-foreground: #ffffff;
+  --secondary: #efe9ff;
+  --secondary-foreground: #3b2f86;
+  --muted: #f3ede4;
+  --muted-foreground: #57516a;
+  --accent: #efe9ff;
+  --accent-foreground: #3b2f86;
+  --destructive: #d92d20;
+  --border: #e7dfd3;
+  --input: #e7dfd3;
+  --ring: #8b7cf6;
+  --radius: 1rem;
+
+  --lilac: #8b7cf6;
+  --amber: #ffc24b;
+  --coral: #f2545b;
+  --ink: #17142a;
+  --cream: #fff4ec;
+  --surface: #f3ede4;
+
   --risk-high: #b42318;
   --risk-medium: #8a3a05;
   --risk-low: #175cd3;
   --risk-high-bg: #fef3f2;
   --risk-medium-bg: #fffaeb;
   --risk-low-bg: #eff8ff;
-  --border: #98a2b3;
-  --phone: #0b0b0c;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b0b0c;
-    --surface: #1d2026;
-    --foreground: #f5f5f5;
-    --muted: #d0d5dd;
-    --primary: #f97066;
-    --risk-high: #f97066;
-    --risk-medium: #fdb022;
-    --risk-low: #84adff;
-    --risk-high-bg: #2a0f0d;
-    --risk-medium-bg: #2a1d05;
-    --risk-low-bg: #0b1a33;
-    --border: #667085;
-  }
+/* The phone is always a dark, calm screen, like a real in-call screen. Text is 7:1 or more. */
+.phone-screen {
+  --background: #0f0d1a;
+  --foreground: #f7f5ff;
+  --card: #1a1730;
+  --card-foreground: #f7f5ff;
+  --popover: #1a1730;
+  --popover-foreground: #f7f5ff;
+  --primary: #ff5a60;
+  --primary-foreground: #14060a;
+  --secondary: #2a2550;
+  --secondary-foreground: #f7f5ff;
+  --muted: #221e3a;
+  --muted-foreground: #cfc9e8;
+  --accent: #2a2550;
+  --accent-foreground: #f7f5ff;
+  --border: rgb(255 255 255 / 0.14);
+  --input: rgb(255 255 255 / 0.18);
+  --surface: #1d1a33;
+
+  --risk-high: #ff8a80;
+  --risk-medium: #fdb022;
+  --risk-low: #9bbcff;
+  --risk-high-bg: #3a1216;
+  --risk-medium-bg: #3a2a0b;
+  --risk-low-bg: #10203f;
+  color: var(--foreground);
 }
 
 @theme inline {
   --color-background: var(--background);
-  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
-  --color-muted: var(--muted);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-lilac: var(--lilac);
+  --color-amber: var(--amber);
+  --color-coral: var(--coral);
+  --color-ink: var(--ink);
+  --color-cream: var(--cream);
   --color-risk-high: var(--risk-high);
   --color-risk-medium: var(--risk-medium);
   --color-risk-low: var(--risk-low);
   --color-risk-high-bg: var(--risk-high-bg);
   --color-risk-medium-bg: var(--risk-medium-bg);
   --color-risk-low-bg: var(--risk-low-bg);
-  --color-border: var(--border);
-  --font-sans: "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Bengali", system-ui, -apple-system,
-    "Segoe UI", Roboto, sans-serif;
+
+  --font-sans: var(--font-jakarta), var(--font-deva), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: var(--font-jakarta), var(--font-deva), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-breathe: ruko-breathe 3.6s ease-in-out infinite;
+  --animate-ring: ruko-ring 2.2s ease-out infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-drift: drift 18s ease-in-out infinite alternate;
+  --animate-shimmer: shimmer 2.4s linear infinite;
 }
 
-html {
-  font-size: 20px; /* body text is 20 px or more */
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-sans);
-}
-
-/* The phone screen is always dark, like a real in-call screen: white on near-black. */
-.phone-screen {
-  --background: #0b0b0c;
-  --surface: #1d2026;
-  --foreground: #f5f5f5;
-  --muted: #d0d5dd;
-  --primary: #f97066;
-  --risk-high: #f97066;
-  --risk-medium: #fdb022;
-  --risk-low: #84adff;
-  --risk-high-bg: #2a0f0d;
-  --risk-medium-bg: #2a1d05;
-  --risk-low-bg: #0b1a33;
-  --border: #667085;
-  background: var(--background);
-  color: var(--foreground);
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground;
+    text-rendering: optimizeLegibility;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 :focus-visible {
-  outline: 4px solid #84adff;
+  outline: 3px solid var(--ring);
   outline-offset: 3px;
 }
 
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
 @keyframes ruko-breathe {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(249 112 102 / 0.55); }
-  50% { transform: scale(1.03); box-shadow: 0 0 0 18px rgb(249 112 102 / 0); }
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(255 90 96 / 0.5), 0 18px 50px -10px rgb(255 90 96 / 0.6); }
+  50% { transform: scale(1.035); box-shadow: 0 0 0 22px rgb(255 90 96 / 0), 0 18px 60px -6px rgb(255 90 96 / 0.75); }
 }
 @keyframes ruko-ring {
-  0% { transform: scale(0.6); opacity: 0.8; }
-  100% { transform: scale(1.6); opacity: 0; }
+  0% { transform: scale(0.7); opacity: 0.7; }
+  100% { transform: scale(1.7); opacity: 0; }
 }
-@keyframes ruko-shake {
-  0%, 100% { transform: translateX(0); }
-  20%, 60% { transform: translateX(-6px); }
-  40%, 80% { transform: translateX(6px); }
-}
-@keyframes ruko-dots {
+@keyframes float {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes drift {
+  0% { transform: translate3d(-8%, -6%, 0) scale(1); }
+  100% { transform: translate3d(8%, 6%, 0) scale(1.15); }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
 }
 
-.animate-breathe { animation: ruko-breathe 4s ease-in-out infinite; }
-.animate-ring { animation: ruko-ring 1.8s ease-out infinite; }
-.animate-shake { animation: ruko-shake 0.5s ease-in-out 1; }
-.animate-dot { animation: ruko-dots 0.9s ease-in-out infinite; }
+/* Soft aurora behind the phone screen. Pure CSS: no JavaScript, GPU-friendly. */
+.aurora {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 20% 15%, rgb(139 124 246 / 0.35), transparent 70%),
+    radial-gradient(35% 30% at 85% 30%, rgb(242 84 91 / 0.28), transparent 70%),
+    radial-gradient(45% 40% at 50% 95%, rgb(64 110 255 / 0.22), transparent 70%);
+  filter: blur(20px);
+  animation: var(--animate-drift);
+}
+.aurora-alert {
+  background:
+    radial-gradient(45% 40% at 30% 10%, rgb(242 84 91 / 0.45), transparent 70%),
+    radial-gradient(35% 30% at 85% 40%, rgb(255 138 128 / 0.3), transparent 70%),
+    radial-gradient(45% 40% at 50% 95%, rgb(139 124 246 / 0.2), transparent 70%);
+}
 
-/* System "reduce motion": stop all movement, show the first frame. */
+.glass {
+  background: rgb(255 255 255 / 0.07);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgb(255 255 255 / 0.12);
+}
+
+.text-gradient {
+  background: linear-gradient(100deg, var(--coral), #ff8a5c 40%, var(--lilac));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* Mobile: respect the notch and the home indicator. */
+.safe-top { padding-top: max(env(safe-area-inset-top), 0px); }
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
+
+/* System "reduce motion": stop all CSS movement. Motion components follow MotionConfig. */
 @media (prefers-reduced-motion: reduce) {
-  .animate-breathe, .animate-ring, .animate-shake, .animate-dot { animation: none !important; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

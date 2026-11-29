@@ -19,7 +19,14 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    // Animations, icons and the Lottie WASM never change for a given build: cache for a year.
+    // (Rebuilds that change them should change the file name.)
+    const immutable = [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/lottie/:file*", headers: immutable },
+      { source: "/generative-icons/:file*", headers: immutable },
+    ];
   },
 };
 
